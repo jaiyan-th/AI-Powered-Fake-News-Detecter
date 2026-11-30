@@ -139,12 +139,27 @@ FRONTEND_DIR = os.path.join(BASE_DIR, "frontend")
 if os.path.isdir(FRONTEND_DIR):
     app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
 
+    def _serve_frontend_page(filename: str):
+        page_path = os.path.join(FRONTEND_DIR, filename)
+        if os.path.exists(page_path):
+            return FileResponse(page_path, headers={"Cache-Control": "no-cache"})
+        return {"message": f"{settings.APP_NAME} API is running. Visit /docs for Swagger UI."}
+
     @app.get("/", include_in_schema=False)
     async def serve_index():
-        index_path = os.path.join(FRONTEND_DIR, "index.html")
-        if os.path.exists(index_path):
-            return FileResponse(index_path, headers={"Cache-Control": "no-cache"})
-        return {"message": f"{settings.APP_NAME} API is running. Visit /docs for Swagger UI."}
+        return _serve_frontend_page("index.html")
+
+    @app.get("/app", include_in_schema=False)
+    async def serve_app():
+        return _serve_frontend_page("app.html")
+
+    @app.get("/signin", include_in_schema=False)
+    async def serve_signin():
+        return _serve_frontend_page("signin.html")
+
+    @app.get("/signup", include_in_schema=False)
+    async def serve_signup():
+        return _serve_frontend_page("signup.html")
 
 
 if __name__ == "__main__":

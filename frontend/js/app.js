@@ -4,12 +4,18 @@ const byId = (id) => document.getElementById(id);
 const textInput = byId('claim-text');
 const urlInput = byId('claim-url');
 const accountDialog = byId('account-dialog');
-const historyDialog = byId('history-dialog');
 const shareDialog = byId('share-dialog');
 const verdictLabels = { REAL: 'Supported', FALSE: 'False', MISLEADING: 'Misleading', UNVERIFIED: 'Unverified' };
 const stanceLabels = { SUPPORT: 'Supports claim', CONTRADICT: 'Contradicts claim', NEUTRAL: 'Provides context' };
+const pageTitles = {
+    verify: 'Verify & Samples',
+    history: 'History',
+    'how-to-use': 'How to Use',
+    'how-it-works': 'How It Works'
+};
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 let mode = 'text';
+let activePage = 'verify';
 let report;
 let token = sessionStorage.getItem('verifynews-token');
 let user;
@@ -27,6 +33,7 @@ function element(tag, value, className) {
 
 function message(id, value = '') {
     const node = byId(id);
+    if (!node) return;
     node.textContent = value;
     node.hidden = !value;
 }
@@ -42,7 +49,41 @@ function setSession(accessToken, profile) {
     user = profile;
     if (token) sessionStorage.setItem('verifynews-token', token);
     else sessionStorage.removeItem('verifynews-token');
-    byId('account-button-label').textContent = user ? 'Account' : 'Sign in';
+    byId('account-button-label').textContent = user ? (user.full_name || 'Account') : 'Sign in';
+    if (activePage === 'history') renderHistoryPage();
+}
+
+function switchPage(pageId, updateHash = true) {
+    if (!pageTitles[pageId]) pageId = 'verify';
+    activePage = pageId;
+    document.querySelectorAll('.workspace-page').forEach((section) => {
+        section.hidden = section.id !== 'page-' + pageId;
+    });
+    document.querySelectorAll('.side-nav .nav-item[data-page]').forEach((btn) => {
+        const isCurrent = btn.dataset.page === pageId;
+        btn.classList.toggle('active', isCurrent);
+        if (isCurrent) btn.setAttribute('aria-current', 'page');
+        else btn.removeAttribute('aria-current');
+    });
+    byId('page-breadcrumb').textContent = pageTitles[pageId];
+    if (updateHash && window.location.hash !== '#' + pageId) {
+        history.replaceState(null, '', '#' + pageId);
+    }
+    if (pageId === 'history') renderHistoryPage();
+    window.scrollTo({ top: 0, behavior: 'auto' });
+}
+
+function renderHistoryPage() {
+    const authPrompt = byId('history-auth-prompt');
+    const panel = byId('history-panel');
+    if (!user) {
+        authPrompt.hidden = false;
+        panel.hidden = true;
+        return;
+    }
+    authPrompt.hidden = true;
+    panel.hidden = false;
+    loadHistory(historyPage);
 }
 
 async function api(path, { method = 'GET', body, authenticated = true, timeoutMs } = {}) {
@@ -260,7 +301,7 @@ async function loadHistory(page) {
         if (verdictFilter) params.verdict = verdictFilter;
         const query = new URLSearchParams(params);
         const data = await api('/history?' + query);
-        if (request !== historyRequest || !historyDialog.open) return;
+        if (request !== historyRequest || activePage !== 'history') return;
         if (page > Math.max(data.total_pages, 1)) {
             await loadHistory(Math.max(data.total_pages, 1));
             return;
@@ -286,10 +327,8 @@ function renderHistoryItem(item) {
         open.disabled = true;
         try {
             const saved = await api('/history/' + item.id);
-            if (historyDialog.open) {
-                historyDialog.close();
-                renderReport(saved);
-            }
+            switchPage('verify');
+            renderReport(saved);
         } catch (error) {
             message('history-status', error.message);
         } finally {
@@ -308,7 +347,7 @@ async function deleteHistory(path, prompt, button) {
     button.disabled = true;
     try {
         await api('/history' + path, { method: 'DELETE' });
-        if (historyDialog.open) await loadHistory(path ? historyPage : 1);
+        if (activePage === 'history') await loadHistory(path ? historyPage : 1);
     } catch (error) {
         message('history-status', error.message);
         button.disabled = false;
@@ -343,6 +382,7 @@ byId('paste').onclick = async () => {
         input.focus();
     }
 };
+
 function reportText() {
     return [
         'VerifyNews — ' + verdictLabels[report.verdict] + ' (' + report.confidence + '% verification confidence)',
@@ -387,6 +427,7 @@ byId('share-device').onclick = async () => {
     }
 };
 byId('print-report').onclick = () => window.print();
+
 document.querySelectorAll('.example').forEach((button) => {
     button.onclick = () => {
         selectMode('text');
@@ -395,6 +436,15 @@ document.querySelectorAll('.example').forEach((button) => {
         textInput.focus();
     };
 });
+
+document.querySelectorAll('.side-nav .nav-item[data-page]').forEach((button) => {
+    button.onclick = () => switchPage(button.dataset.page);
+});
+
+document.querySelectorAll('[data-goto-page]').forEach((button) => {
+    button.onclick = () => switchPage(button.dataset.gotoPage);
+});
+
 byId('account-button').onclick = () => openAccount(user ? 'profile' : 'login');
 byId('account-form').onsubmit = submitAccount;
 byId('account-switch').onclick = () => {
@@ -406,15 +456,7 @@ byId('account-switch').onclick = () => {
         openAccount(accountMode === 'login' ? 'register' : 'login');
     }
 };
-byId('history-button').onclick = () => {
-    if (!user) {
-        openAccount('login');
-        message('account-error', 'Sign in to view your saved reports.');
-        return;
-    }
-    historyDialog.showModal();
-    loadHistory(1);
-};
+
 byId('history-filter').onchange = () => loadHistory(1);
 byId('previous-page').onclick = () => loadHistory(historyPage - 1);
 byId('next-page').onclick = () => loadHistory(historyPage + 1);
@@ -429,6 +471,17 @@ accountDialog.addEventListener('close', () => byId('account-form').reset());
 document.querySelector('[data-close="account-dialog"]').addEventListener('click', (event) => {
     if (byId('account-submit').disabled) event.stopImmediatePropagation();
 }, true);
+
+window.addEventListener('hashchange', () => {
+    const hash = window.location.hash.replace('#', '');
+    if (pageTitles[hash]) switchPage(hash, false);
+});
+
+const initialHash = window.location.hash.replace('#', '');
+if (pageTitles[initialHash]) {
+    switchPage(initialHash, false);
+}
+
 if (token) {
     const savedToken = token;
     api('/auth/me').then((profile) => {

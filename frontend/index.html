@@ -3,164 +3,187 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Verify a claim against news reporting, explore the sources, and share the evidence.">
-  <title>VerifyNews | Fact check a claim</title>
+  <meta name="description" content="VerifyNews — AI-powered fact-checking that cross-references claims against live global reporting.">
+  <title>VerifyNews | Check Before You Share</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2306b6d4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22s7-3.5 7-10V5l-7-3-7 3v7c0 6.5 7 10 7 10Z'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/styles.css">
-  <script src="/static/js/app.js" defer></script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Dancing+Script:wght@700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/pages.css">
+  <script src="/static/js/auth.js" defer></script>
 </head>
-<body>
+<body class="landing-page">
   <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <symbol id="icon-shield" viewBox="0 0 24 24"><path d="M12 22s7-3.5 7-10V5l-7-3-7 3v7c0 6.5 7 10 7 10Z"/><path d="m9 12 2 2 4-4"/></symbol>
-    <symbol id="icon-scan" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3m-8 0H5a2 2 0 0 1-2-2v-3M3 12h18"/></symbol>
-    <symbol id="icon-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 1 2.7 6.4M3 4v8h8m1-5v5l3 2"/></symbol>
-    <symbol id="icon-book" viewBox="0 0 24 24"><path d="M12 6C9 3 5 3 2 4v15c3-1 7-1 10 2 3-3 7-3 10-2V4c-3-1-7-1-10 2Zm0 0v15"/></symbol>
-    <symbol id="icon-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2"/></symbol>
-    <symbol id="icon-text" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></symbol>
-    <symbol id="icon-link" viewBox="0 0 24 24"><path d="m10 13 4-4m-6 6-1 1a3.5 3.5 0 0 1-5-5l5-5a3.5 3.5 0 0 1 5 0m0 12a3.5 3.5 0 0 0 5 0l5-5a3.5 3.5 0 0 0-5-5l-1 1" transform="translate(0 1)"/></symbol>
-    <symbol id="icon-paste" viewBox="0 0 24 24"><path d="M8 5H5v16h14V5h-3M8 3h8v5H8zm0 10h8m-8 4h6"/></symbol>
     <symbol id="icon-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+    <symbol id="icon-scan" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3m-8 0H5a2 2 0 0 1-2-2v-3M3 12h18"/></symbol>
     <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></symbol>
     <symbol id="icon-layers" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8Zm-10 9 10 5 10-5M2 16l10 5 10-5"/></symbol>
-    <symbol id="icon-share" viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="5" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8 11 8-5m-8 7 8 5"/></symbol>
+    <symbol id="icon-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 1 2.7 6.4M3 4v8h8m1-5v5l3 2"/></symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
     <symbol id="icon-external" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></symbol>
   </svg>
+
   <a class="skip" href="#main">Skip to content</a>
-  <header class="site-header">
-    <div class="shell topbar">
-      <a class="mobile-brand" href="/" aria-label="VerifyNews home"><span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg></span>Verify<span>News</span></a>
-      <p class="breadcrumb">Workspace <span aria-hidden="true">/</span> <strong>Verify a claim</strong></p>
-      <button type="button" class="outline account-button" id="account-button"><svg class="icon" aria-hidden="true"><use href="#icon-user"/></svg><span id="account-button-label">Sign in</span></button>
+
+  <header class="nav-header">
+    <div class="container nav-inner">
+      <a class="brand" href="/" aria-label="VerifyNews home">
+        <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg></span>
+        Verify<span>News</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#pipeline">How it works</a>
+        <a href="#capabilities">Why VerifyNews</a>
+        <a href="/docs">API Docs</a>
+      </nav>
+
+      <div class="nav-actions" id="nav-guest">
+        <a class="outline" href="/signin">Sign in</a>
+        <a class="primary" href="/signup">Sign up</a>
+      </div>
+
+      <div class="nav-actions" id="nav-user" hidden>
+        <span class="user-pill" id="nav-user-name"></span>
+        <a class="primary" href="/app">Open workspace</a>
+        <button type="button" class="quiet" id="nav-signout">Sign out</button>
+      </div>
     </div>
   </header>
-  <aside class="sidebar">
-    <a class="brand" href="/" aria-label="VerifyNews home"><span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg></span>Verify<span>News</span></a>
-    <nav class="side-nav" aria-label="Main navigation">
-      <a class="nav-item active" href="#verify-form" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#icon-scan"/></svg><span>Verify a claim</span></a>
-      <button class="nav-item" id="history-button" type="button"><svg class="icon" aria-hidden="true"><use href="#icon-history"/></svg><span>Saved reports</span></button>
-      <a class="nav-item" href="#method"><svg class="icon" aria-hidden="true"><use href="#icon-book"/></svg><span>How it works</span></a>
-    </nav>
-    <a class="api-link" href="/docs">API documentation <svg class="icon" aria-hidden="true"><use href="#icon-external"/></svg></a>
-  </aside>
 
-  <main class="shell" id="main">
-    <section class="hero" aria-labelledby="page-title">
-      <div class="hero-art" aria-hidden="true"></div>
-      <div class="hero-copy">
-        <h1 id="page-title">Check before<br><em>you share.</em></h1>
-        <p>Check a headline or article against news reporting and see the sources behind the verdict.</p>
+  <main id="main">
+    <section class="hero-section hero-globe" aria-labelledby="hero-title">
+      <div class="hero-globe-bg" aria-hidden="true"></div>
+      <div class="hero-radar" aria-hidden="true">
+        <span class="radar-ring"></span>
+        <span class="radar-ring delay"></span>
       </div>
-    </section>
-
-    <div class="workspace">
-      <form class="card composer" id="verify-form" aria-labelledby="composer-title" novalidate>
-        <div class="card-heading">
-          <span class="tile-icon cyan"><svg class="icon" aria-hidden="true"><use href="#icon-scan"/></svg></span>
-          <div><h2 id="composer-title">Verify a claim</h2><p>Start with a statement, headline, or public article.</p></div>
-        </div>
-        <div class="mode" role="group" aria-label="Input type">
-          <button type="button" id="mode-text" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#icon-text"/></svg>Claim text</button>
-          <button type="button" id="mode-url" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-link"/></svg>Article URL</button>
-        </div>
-        <div class="field" id="text-field">
-          <label class="sr-only" for="claim-text">Claim or headline</label>
-          <textarea id="claim-text" rows="4" maxlength="12000" placeholder="Paste the specific claim you want to check…" aria-describedby="text-count"></textarea>
-          <small id="text-count">0 / 12,000 characters</small>
-        </div>
-        <div class="field" id="url-field" hidden>
-          <label class="sr-only" for="claim-url">Public article URL</label>
-          <input type="url" id="claim-url" maxlength="2048" placeholder="https://example.com/news/article" autocomplete="off" spellcheck="false">
-          <small>If the article can't be opened, try pasting the claim text.</small>
-        </div>
-        <p class="error" id="verify-error" role="alert" hidden></p>
-        <div class="composer-actions">
-          <div class="actions">
-            <button type="button" class="outline compact" id="paste"><svg class="icon" aria-hidden="true"><use href="#icon-paste"/></svg>Paste</button>
-            <button type="button" class="quiet" id="clear">Clear</button>
+      <div class="container hero-stage">
+        <div class="hero-content">
+          <span class="eyebrow">Real-Time Global Fact-Checking</span>
+          <h1 id="hero-title">Check before<br>you <span class="cursive-accent">share.</span></h1>
+          <p class="hero-lead">
+            Cut through viral noise in seconds. Verify any headline or link against live global reporting.
+          </p>
+          <div class="hero-cta">
+            <a class="primary lg" href="/signup">
+              Get started free
+              <svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg>
+            </a>
+            <a class="outline lg" href="/signin">Sign in</a>
+            <a class="quiet lg" href="/app">Try as guest →</a>
           </div>
-          <button type="submit" class="primary" id="verify-button"><span id="verify-label">Verify claim</span><svg class="icon" aria-hidden="true"><use href="#icon-arrow"/></svg></button>
+          <ul class="hero-trust" aria-label="Highlights">
+            <li><svg class="icon" aria-hidden="true"><use href="#icon-check"/></svg> Fast, clear answers</li>
+            <li><svg class="icon" aria-hidden="true"><use href="#icon-check"/></svg> Real news sources</li>
+            <li><svg class="icon" aria-hidden="true"><use href="#icon-check"/></svg> Save your checks</li>
+          </ul>
         </div>
-        <div class="progress" id="progress" role="status" hidden><span class="spinner" aria-hidden="true"></span>Checking the claim against available reporting…</div>
-      </form>
-      <section class="card method" id="method" aria-labelledby="method-title">
-        <h2 id="method-title">How it works</h2>
-        <ol class="method-list">
-          <li><span class="tile-icon cyan"><svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg></span><div><h3>Find coverage</h3><p>Search news providers for reporting on the claim.</p></div></li>
-          <li><span class="tile-icon lavender"><svg class="icon" aria-hidden="true"><use href="#icon-layers"/></svg></span><div><h3>Compare the evidence</h3><p>See which sources support, contradict, or add context.</p></div></li>
-          <li><span class="tile-icon mint"><svg class="icon" aria-hidden="true"><use href="#icon-share"/></svg></span><div><h3>Share what you find</h3><p>Send the report with its source links and limitations.</p></div></li>
+      </div>
+    </section>
+
+    <section class="section pipeline-section" id="pipeline" aria-labelledby="pipeline-title">
+      <div class="container">
+        <div class="section-intro">
+          <span class="section-kicker">How it works</span>
+          <h2 id="pipeline-title">Truth in four simple <span class="cursive-accent">steps</span></h2>
+        </div>
+
+        <ol class="pipeline-grid">
+          <li class="card step-card">
+            <div class="step-top">
+              <span class="tile-icon cyan"><svg class="icon" aria-hidden="true"><use href="#icon-scan"/></svg></span>
+              <span class="step-num">01</span>
+            </div>
+            <h3>Paste a claim or link</h3>
+            <p>Type a headline you saw online or paste the link to a news story.</p>
+          </li>
+          <li class="card step-card">
+            <div class="step-top">
+              <span class="tile-icon lavender"><svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg></span>
+              <span class="step-num">02</span>
+            </div>
+            <h3>Search today’s news</h3>
+            <p>We look across trusted news websites to see what they are reporting.</p>
+          </li>
+          <li class="card step-card">
+            <div class="step-top">
+              <span class="tile-icon mint"><svg class="icon" aria-hidden="true"><use href="#icon-layers"/></svg></span>
+              <span class="step-num">03</span>
+            </div>
+            <h3>Compare the stories</h3>
+            <p>We check which articles agree with the claim and which say it is false.</p>
+          </li>
+          <li class="card step-card">
+            <div class="step-top">
+              <span class="tile-icon cyan"><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg></span>
+              <span class="step-num">04</span>
+            </div>
+            <h3>Get a clear answer</h3>
+            <p>See if the story is true, false, or unclear, with links you can read yourself.</p>
+          </li>
         </ol>
-      </section>
-    </div>
+      </div>
+    </section>
 
-    <section id="report" class="report" aria-labelledby="report-heading" hidden>
-      <div class="section-heading">
-        <h2 id="report-heading" tabindex="-1">Verification report</h2>
-        <div class="actions">
-          <button type="button" class="outline" id="copy-report">Copy</button>
-          <button type="button" class="outline" id="print-report">Print</button>
-          <button type="button" class="primary" id="share-report"><svg class="icon" aria-hidden="true"><use href="#icon-share"/></svg>Share report</button>
+    <section class="section capabilities-section" id="capabilities" aria-labelledby="capabilities-title">
+      <div class="container">
+        <div class="section-intro">
+          <span class="section-kicker">Why VerifyNews</span>
+          <h2 id="capabilities-title">How we are <span class="cursive-accent">different</span></h2>
+        </div>
+
+        <div class="bento-grid">
+          <article class="card bento-card">
+            <span class="tile-icon cyan"><svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg></span>
+            <h3>Checks today’s news, not old guesses</h3>
+            <p>Older tools rely on outdated lists. We check fresh news stories happening right now.</p>
+          </article>
+          <article class="card bento-card">
+            <span class="tile-icon lavender"><svg class="icon" aria-hidden="true"><use href="#icon-layers"/></svg></span>
+            <h3>Shows real proof, not just a label</h3>
+            <p>Instead of only saying “Fake” or “Real,” we show you the actual news articles.</p>
+          </article>
+          <article class="card bento-card">
+            <span class="tile-icon mint"><svg class="icon" aria-hidden="true"><use href="#icon-history"/></svg></span>
+            <h3>Saves your checks for later</h3>
+            <p>Keep a personal list of everything you checked so you can find and share it anytime.</p>
+          </article>
         </div>
       </div>
-      <div class="card report-card">
-        <div class="verdict-line"><span class="badge" id="verdict"></span><span id="confidence"></span></div>
-        <h3 id="report-claim"></h3>
-        <p class="muted" id="entities" hidden></p>
-        <p id="explanation"></p>
-        <ul class="evidence-counts" id="evidence-counts"></ul>
-        <details id="limitations"><summary>Report limitations</summary><ul id="limitations-list"></ul></details>
-      </div>
-      <div class="section-heading source-heading"><h2>Evidence sources</h2><span class="muted" id="source-count"></span></div>
-      <div id="source-list" class="sources"></div>
     </section>
-    <section class="examples" aria-labelledby="examples-title">
-      <h2 id="examples-title">Try an example</h2>
-      <div class="example-grid">
-        <button class="card example" type="button"><span><small>Science</small><span data-claim>NASA launched the James Webb Space Telescope in 2021.</span></span><svg class="icon" aria-hidden="true"><use href="#icon-external"/></svg></button>
-        <button class="card example" type="button"><span><small>Climate</small><span data-claim>2023 was the warmest year on record at the time.</span></span><svg class="icon" aria-hidden="true"><use href="#icon-external"/></svg></button>
-        <button class="card example" type="button"><span><small>Technology</small><span data-claim>India landed Chandrayaan-3 near the Moon’s south pole.</span></span><svg class="icon" aria-hidden="true"><use href="#icon-external"/></svg></button>
+
+    <section class="section cta-section" aria-labelledby="cta-title">
+      <div class="container">
+        <div class="card cta-banner">
+          <div>
+            <h2 id="cta-title">Stop guessing. Start <span class="cursive-accent">verifying.</span></h2>
+            <p>Create a free account in seconds, or jump straight into the workspace.</p>
+          </div>
+          <div class="cta-actions">
+            <a class="primary lg" href="/signup">Create free account</a>
+            <a class="outline lg" href="/signin">Sign in</a>
+            <a class="quiet lg" href="/app">Open workspace</a>
+          </div>
+        </div>
       </div>
     </section>
-    <p class="notice" id="notice" role="status" hidden></p>
   </main>
-  <footer class="shell footer"><span>VerifyNews</span><a href="/docs">API documentation <span aria-hidden="true">↗</span></a></footer>
 
-  <dialog id="account-dialog" aria-labelledby="account-heading">
-    <div class="dialog-heading"><h2 id="account-heading">Sign in</h2><button class="quiet" data-close="account-dialog" aria-label="Close account dialog">✕</button></div>
-    <form id="account-form">
-      <div class="field" id="name-field" hidden><label for="name">Full name</label><input id="name" autocomplete="name" minlength="2" maxlength="100"></div>
-      <div class="field" id="email-field"><label for="email">Email</label><input id="email" type="email" autocomplete="username" maxlength="254" required></div>
-      <div class="field"><label id="password-label" for="password">Password</label><input id="password" type="password" maxlength="1024" autocomplete="current-password" required></div>
-      <div class="field" id="new-password-field" hidden><label for="new-password">New password</label><input id="new-password" type="password" maxlength="1024" autocomplete="new-password" minlength="6"></div>
-      <p class="error" id="account-error" role="alert" hidden></p>
-      <div class="actions dialog-actions"><button class="primary" type="submit" id="account-submit">Sign in</button><button class="quiet" type="button" id="account-switch">Create account</button></div>
-    </form>
-  </dialog>
-
-  <dialog id="history-dialog" aria-labelledby="history-heading">
-    <div class="dialog-heading"><h2 id="history-heading">Verification history</h2><button class="quiet" data-close="history-dialog" aria-label="Close history dialog">✕</button></div>
-    <div class="actions history-controls">
-      <label for="history-filter">Verdict</label>
-      <select id="history-filter"><option value="">All verdicts</option><option>REAL</option><option>FALSE</option><option>MISLEADING</option><option>UNVERIFIED</option></select>
-      <button class="quiet danger" id="clear-history">Clear history</button>
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <strong>VerifyNews</strong>
+        <span>Evidence-grounded AI news verification</span>
+      </div>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="/signin">Sign in</a>
+        <a href="/signup">Sign up</a>
+        <a href="/app">Workspace</a>
+        <a href="/docs">API documentation <svg class="icon" aria-hidden="true"><use href="#icon-external"/></svg></a>
+      </nav>
     </div>
-    <p id="history-status" role="status"></p>
-    <ul class="history-list" id="history-list"></ul>
-    <div class="actions pagination" id="pagination" hidden><button class="outline" id="previous-page">Previous</button><span id="history-page"></span><button class="outline" id="next-page">Next</button></div>
-  </dialog>
-  <dialog id="share-dialog" aria-labelledby="share-heading">
-    <div class="dialog-heading"><h2 id="share-heading">Share report</h2><button class="quiet" data-close="share-dialog" aria-label="Close share dialog">✕</button></div>
-    <div class="field">
-      <label for="manual-copy">Report text</label>
-      <textarea id="manual-copy" rows="8" readonly></textarea>
-    </div>
-    <div class="actions dialog-actions">
-      <button class="primary" id="share-copy" type="button">Copy text</button>
-      <button class="outline" id="share-device" type="button" hidden>Share via device</button>
-    </div>
-    <p id="share-status" role="status" hidden></p>
-  </dialog>
+  </footer>
 </body>
 </html>

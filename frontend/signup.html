@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Create a free VerifyNews account to save fact-checking reports and track claim verification history.">
+  <title>Create account | VerifyNews</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2306b6d4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22s7-3.5 7-10V5l-7-3-7 3v7c0 6.5 7 10 7 10Z'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/pages.css">
+  <script src="/static/js/auth.js" defer></script>
+</head>
+<body class="auth-page">
+  <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="icon-shield" viewBox="0 0 24 24"><path d="M12 22s7-3.5 7-10V5l-7-3-7 3v7c0 6.5 7 10 7 10Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="icon-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></symbol>
+  </svg>
+
+  <a class="skip" href="#main">Skip to content</a>
+
+  <div class="auth-layout">
+    <aside class="auth-aside" aria-label="About VerifyNews">
+      <div class="auth-aside-top">
+        <a class="brand" href="/" aria-label="VerifyNews home">
+          <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg></span>
+          Verify<span>News</span>
+        </a>
+        <a class="quiet back-link" href="/">
+          <svg class="icon" aria-hidden="true"><use href="#icon-arrow-left"/></svg>
+          Back to home
+        </a>
+      </div>
+
+      <div class="auth-aside-copy">
+        <span class="eyebrow">Free account</span>
+        <h2>Start verifying claims with full source proof.</h2>
+        <p>Create your free account in seconds to save reports and spot fake news fast.</p>
+      </div>
+
+      <figure class="auth-illustration">
+        <img src="/static/images/truth-guardian.jpg" alt="Animated guardian with a blue shield deflecting fake news and protecting real verified stories" width="800" height="600">
+      </figure>
+
+      <p class="auth-aside-footer">
+        Prefer to try first? <a href="/app">Open guest workspace</a>
+      </p>
+    </aside>
+
+    <main class="auth-main" id="main">
+      <div class="auth-mobile-nav">
+        <a class="brand" href="/" aria-label="VerifyNews home">
+          <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg></span>
+          Verify<span>News</span>
+        </a>
+        <a class="quiet" href="/">Home</a>
+      </div>
+
+      <section class="card auth-card" aria-labelledby="signup-heading">
+        <div class="auth-header">
+          <h1 id="signup-heading">Create account</h1>
+          <p>Sign up to save and manage your verification reports.</p>
+        </div>
+
+        <form id="signup-form" class="auth-form">
+          <div class="field">
+            <label for="full-name">Full name</label>
+            <span id="name-hint" class="hint">At least 2 characters</span>
+            <input
+              type="text"
+              id="full-name"
+              name="full_name"
+              autocomplete="name"
+              minlength="2"
+              maxlength="100"
+              enterkeyhint="next"
+              aria-describedby="name-hint"
+              data-error="name-error"
+              required
+            >
+            <div id="name-error" class="error-msg">
+              <span role="img" aria-label="Error">!</span> Enter your full name (at least 2 characters).
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="email">Email address</label>
+            <span id="email-hint" class="hint">Format: you@example.com</span>
+            <input
+              type="email"
+              id="email"
+              name="email"
+              autocomplete="username"
+              spellcheck="false"
+              maxlength="254"
+              enterkeyhint="next"
+              aria-describedby="email-hint"
+              data-error="email-error"
+              required
+            >
+            <div id="email-error" class="error-msg">
+              <span role="img" aria-label="Error">!</span> Enter an email address in the format you@example.com.
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="new-password">Password</label>
+            <span id="password-rules" class="hint">At least 6 characters</span>
+            <div class="password-wrap">
+              <input
+                type="password"
+                id="new-password"
+                name="password"
+                autocomplete="new-password"
+                minlength="6"
+                maxlength="1024"
+                enterkeyhint="done"
+                aria-describedby="password-rules"
+                data-error="password-error"
+                required
+              >
+              <button
+                type="button"
+                class="quiet toggle-password"
+                data-toggle-password="new-password"
+                aria-pressed="false"
+                aria-label="Show password"
+              >Show</button>
+            </div>
+            <div id="password-error" class="error-msg">
+              <span role="img" aria-label="Error">!</span> Password must be at least 6 characters long.
+            </div>
+          </div>
+
+          <p class="form-alert" id="auth-error" role="alert" hidden></p>
+
+          <button type="submit" class="primary lg full-width" id="auth-submit">Create account</button>
+        </form>
+
+        <p class="auth-switch">
+          Already have an account? <a href="/signin">Sign in</a>
+        </p>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
