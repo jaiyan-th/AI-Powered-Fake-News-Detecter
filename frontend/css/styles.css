@@ -17,6 +17,7 @@
   --heading: "Space Grotesk", "DM Sans", system-ui, sans-serif;
   --cursive: "Dancing Script", cursive;
   --rail-width: 236px;
+  --history-rail-width: 236px;
 }
 
 *,
@@ -45,6 +46,39 @@ body {
   color: var(--ink);
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
+  transition: padding-left .24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body.sidebar-collapsed {
+  --rail-width: 76px;
+}
+
+body.is-resizing,
+body.is-resizing * {
+  transition: none !important;
+  user-select: none !important;
+  cursor: col-resize !important;
+}
+
+.sidebar-resizer {
+  position: absolute;
+  inset: 0 -3px 0 auto;
+  width: 7px;
+  cursor: col-resize;
+  z-index: 5;
+}
+
+.sidebar-resizer::after {
+  content: "";
+  position: absolute;
+  inset: 0 2px;
+  background: transparent;
+  transition: background-color .16s ease;
+}
+
+.sidebar-resizer:hover::after,
+body.is-resizing .sidebar-resizer::after {
+  background: #38bdf8;
 }
 
 h1,
@@ -153,12 +187,35 @@ a {
   width: var(--rail-width);
   display: flex;
   flex-direction: column;
-  padding: 22px 15px 20px;
+  padding: 20px 14px 20px;
   border-right: 1px solid rgba(255, 255, 255, 0.08);
   background:
     radial-gradient(circle at 20% 0%, rgba(6, 182, 212, 0.18) 0%, transparent 45%),
     linear-gradient(180deg, #0b192c 0%, #0f223d 60%, #132b4d 100%);
   color: #e6f0ff;
+  transition: width .24s cubic-bezier(0.22, 1, 0.36, 1), padding .24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 32px;
+}
+
+.sidebar-toggle {
+  flex: none;
+  min-height: 34px;
+  width: 34px;
+  padding: 0;
+  border-radius: 8px;
+  color: #9cb4d6;
+}
+
+.sidebar .sidebar-toggle:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
 }
 
 .brand,
@@ -176,10 +233,13 @@ a {
 
 .sidebar .brand {
   color: #fff;
+  margin: 0 4px;
+  min-width: 0;
+  overflow: hidden;
 }
 
-.brand {
-  margin: 0 7px 36px;
+.brand-text > span {
+  color: #38bdf8;
 }
 
 .brand>span:last-child,
@@ -188,7 +248,34 @@ a {
 }
 
 .sidebar .brand>span:last-child {
-  color: #38bdf8;
+  color: #fff;
+}
+
+body.sidebar-collapsed .sidebar {
+  padding-inline: 12px;
+}
+
+body.sidebar-collapsed .sidebar-head {
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+body.sidebar-collapsed .brand-mark {
+  margin-right: 0;
+}
+
+body.sidebar-collapsed .brand-text,
+body.sidebar-collapsed .nav-label,
+body.sidebar-collapsed .nav-item span,
+body.sidebar-collapsed .api-link span {
+  display: none;
+}
+
+body.sidebar-collapsed .nav-item,
+body.sidebar-collapsed .api-link {
+  justify-content: center;
+  padding-inline: 0;
 }
 
 .brand-mark {
@@ -1836,6 +1923,183 @@ dialog::backdrop {
 
   .chrome-row-time {
     display: none;
+  }
+}
+
+/* Standalone Chrome-style History Page (/history) */
+body.chrome-history-page {
+  padding-left: var(--history-rail-width);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(at 18% 8%, rgba(6, 182, 212, 0.08) 0px, transparent 48%),
+    radial-gradient(at 88% 12%, rgba(21, 95, 209, 0.08) 0px, transparent 46%),
+    #f2f6fc;
+  transition: padding-left .24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.chrome-page-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 13px 24px;
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid #dce6f2;
+}
+
+.chrome-header-right {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+}
+
+.chrome-header-right select {
+  width: auto;
+  padding: .46rem .75rem;
+  font-size: .85rem;
+  border-radius: 999px;
+}
+
+.chrome-header-search {
+  max-width: 520px;
+  width: 100%;
+}
+
+.chrome-page-layout {
+  flex: 1;
+  display: block;
+}
+
+body.history-rail-collapsed {
+  --history-rail-width: 76px;
+}
+
+.chrome-page-rail {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 12;
+  width: var(--history-rail-width);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 20px 14px 20px;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  background:
+    radial-gradient(circle at 20% 0%, rgba(6, 182, 212, 0.18) 0%, transparent 45%),
+    linear-gradient(180deg, #0b192c 0%, #0f223d 60%, #132b4d 100%);
+  color: #e6f0ff;
+  transition: width .24s cubic-bezier(0.22, 1, 0.36, 1), padding .24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.chrome-page-rail .brand {
+  color: #fff;
+  margin: 0 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.chrome-page-rail .sidebar-toggle:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+.chrome-page-rail .chrome-rail-tab {
+  gap: .75rem;
+  padding: .66rem .85rem;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: #b4c8e4;
+  white-space: nowrap;
+}
+
+.chrome-page-rail .chrome-rail-tab:hover {
+  background: rgba(56, 189, 248, 0.12);
+  color: #fff;
+}
+
+.chrome-page-rail .chrome-rail-tab.is-active {
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0.22) 0%, rgba(21, 95, 209, 0.18) 100%);
+  border-color: rgba(56, 189, 248, 0.35);
+  box-shadow: inset 3px 0 0 #38bdf8;
+  color: #fff;
+}
+
+.chrome-page-rail .chrome-history-count {
+  color: rgba(186, 211, 245, 0.72);
+}
+
+body.history-rail-collapsed .chrome-page-rail {
+  padding-inline: 12px;
+}
+
+body.history-rail-collapsed .chrome-page-rail .sidebar-head {
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+body.history-rail-collapsed .chrome-page-rail .brand-mark {
+  margin-right: 0;
+}
+
+body.history-rail-collapsed .chrome-page-rail .brand-text,
+body.history-rail-collapsed .chrome-page-rail .nav-label,
+body.history-rail-collapsed .chrome-page-rail .chrome-rail-tab span,
+body.history-rail-collapsed .chrome-page-rail .chrome-history-count {
+  display: none;
+}
+
+body.history-rail-collapsed .chrome-page-rail .chrome-rail-tab {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.chrome-page-main {
+  padding: 24px clamp(16px, 3vw, 36px) 48px;
+  max-width: 960px;
+  width: 100%;
+  margin-inline: auto;
+}
+
+@media (max-width: 780px) {
+  body.chrome-history-page,
+  body.history-rail-collapsed {
+    padding-left: 0;
+  }
+
+  .chrome-page-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: .75rem;
+  }
+
+  .chrome-page-rail {
+    position: static;
+    width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    border-right: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+  }
+
+  .chrome-page-rail .sidebar-head {
+    width: 100%;
+    margin-bottom: 10px;
+  }
+
+  .chrome-page-rail .chrome-rail-tab {
+    width: auto;
+  }
+
+  body.history-rail-collapsed .chrome-page-rail .chrome-rail-tab span {
+    display: inline;
   }
 }
 

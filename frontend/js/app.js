@@ -456,11 +456,11 @@ byId('history-search')?.addEventListener('input', renderHistoryList);
 document.querySelectorAll('.chrome-rail-tab').forEach((tab) => {
     tab.addEventListener('click', () => {
         document.querySelectorAll('.chrome-rail-tab').forEach((t) => t.classList.toggle('is-active', t === tab));
-        byId('history-filter').value = tab.dataset.verdict || '';
+        if (byId('history-filter')) byId('history-filter').value = tab.dataset.verdict || '';
         loadHistory(1);
     });
 });
-byId('history-filter').addEventListener('change', () => {
+byId('history-filter')?.addEventListener('change', () => {
     const val = byId('history-filter').value;
     document.querySelectorAll('.chrome-rail-tab').forEach((t) => t.classList.toggle('is-active', (t.dataset.verdict || '') === val));
 });
@@ -573,10 +573,56 @@ byId('account-switch').onclick = () => {
     }
 };
 
-byId('history-filter').onchange = () => loadHistory(1);
-byId('previous-page').onclick = () => loadHistory(historyPage - 1);
-byId('next-page').onclick = () => loadHistory(historyPage + 1);
-byId('clear-history').onclick = () => deleteHistory('', 'Delete all your saved reports?', byId('clear-history'));
+byId('history-filter')?.addEventListener('change', () => loadHistory(1));
+byId('previous-page')?.addEventListener('click', () => loadHistory(historyPage - 1));
+byId('next-page')?.addEventListener('click', () => loadHistory(historyPage + 1));
+byId('clear-history')?.addEventListener('click', () => deleteHistory('', 'Delete all your saved reports?', byId('clear-history')));
+
+const sidebarToggle = byId('sidebar-toggle');
+const sidebarResizer = byId('sidebar-resizer');
+const savedSidebarWidth = Number(localStorage.getItem('verify-sidebar-width'));
+if (savedSidebarWidth >= 170 && savedSidebarWidth <= 380) {
+    document.documentElement.style.setProperty('--rail-width', savedSidebarWidth + 'px');
+}
+if (sidebarToggle) {
+    if (localStorage.getItem('verify-sidebar-collapsed') === '1') {
+        document.body.classList.add('sidebar-collapsed');
+        sidebarToggle.setAttribute('aria-expanded', 'false');
+    }
+    sidebarToggle.addEventListener('click', () => {
+        const collapsed = document.body.classList.toggle('sidebar-collapsed');
+        sidebarToggle.setAttribute('aria-expanded', String(!collapsed));
+        localStorage.setItem('verify-sidebar-collapsed', collapsed ? '1' : '0');
+    });
+}
+if (sidebarResizer) {
+    sidebarResizer.addEventListener('pointerdown', (event) => {
+        if (window.innerWidth <= 850) return;
+        event.preventDefault();
+        document.body.classList.add('is-resizing');
+        const onMove = (e) => {
+            if (e.clientX < 115) {
+                document.body.classList.add('sidebar-collapsed');
+                sidebarToggle?.setAttribute('aria-expanded', 'false');
+                localStorage.setItem('verify-sidebar-collapsed', '1');
+                return;
+            }
+            document.body.classList.remove('sidebar-collapsed');
+            sidebarToggle?.setAttribute('aria-expanded', 'true');
+            localStorage.setItem('verify-sidebar-collapsed', '0');
+            const width = Math.min(380, Math.max(170, Math.round(e.clientX)));
+            document.documentElement.style.setProperty('--rail-width', width + 'px');
+            localStorage.setItem('verify-sidebar-width', String(width));
+        };
+        const onUp = () => {
+            document.body.classList.remove('is-resizing');
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+    });
+}
 document.querySelectorAll('[data-close]').forEach((button) => {
     button.onclick = () => byId(button.dataset.close).close();
 });
@@ -590,12 +636,27 @@ document.querySelector('[data-close="account-dialog"]').addEventListener('click'
 
 window.addEventListener('hashchange', () => {
     const hash = window.location.hash.replace('#', '');
+    if (hash === 'history') {
+        window.location.href = '/history';
+        return;
+    }
     if (pageTitles[hash]) switchPage(hash, false);
 });
 
 const initialHash = window.location.hash.replace('#', '');
-if (pageTitles[initialHash]) {
+if (initialHash === 'history') {
+    window.location.replace('/history');
+} else if (pageTitles[initialHash]) {
     switchPage(initialHash, false);
+}
+
+const openReportId = sessionStorage.getItem('verifynews-open-report');
+if (openReportId && token) {
+    sessionStorage.removeItem('verifynews-open-report');
+    api('/history/' + openReportId).then((saved) => {
+        switchPage('verify', false);
+        renderReport(saved);
+    }).catch(() => {});
 }
 
 if (token) {

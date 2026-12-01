@@ -14,8 +14,8 @@
   <link
     href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Dancing+Script:wght@700&family=Space+Grotesk:wght@500;600;700&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/styles.css?v=13">
-  <script src="/static/js/app.js?v=4" defer></script>
+  <link rel="stylesheet" href="/static/css/styles.css?v=16">
+  <script src="/static/js/app.js?v=6" defer></script>
 </head>
 
 <body>
@@ -71,6 +71,10 @@
     <symbol id="icon-external" viewBox="0 0 24 24">
       <path d="M7 17 17 7M8 7h9v9" />
     </symbol>
+    <symbol id="icon-sidebar" viewBox="0 0 24 24">
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M9 4v16" />
+    </symbol>
   </svg>
 
   <a class="skip" href="#main">Skip to content</a>
@@ -97,34 +101,42 @@
     </div>
   </header>
 
-  <aside class="sidebar">
-    <a class="brand" href="/" aria-label="Verify With Me home">
-      <span class="brand-mark"><svg class="icon" aria-hidden="true">
-          <use href="#icon-shield" />
-        </svg></span>
-      Verify <span>With Me</span>
-    </a>
+  <aside class="sidebar" id="workspace-sidebar">
+    <div class="sidebar-head">
+      <a class="brand" href="/" aria-label="Verify With Me home">
+        <span class="brand-mark"><svg class="icon" aria-hidden="true">
+            <use href="#icon-shield" />
+          </svg></span>
+        <span class="brand-text">Verify <span>With Me</span></span>
+      </a>
+      <button type="button" class="quiet sidebar-toggle" id="sidebar-toggle" aria-expanded="true"
+        aria-label="Minimize or maximize sidebar" title="Toggle sidebar">
+        <svg class="icon" aria-hidden="true">
+          <use href="#icon-sidebar" />
+        </svg>
+      </button>
+    </div>
     <p class="nav-label">Workspace</p>
     <nav class="side-nav" aria-label="Workspace pages">
-      <button class="nav-item active" type="button" data-page="verify" aria-current="page">
+      <button class="nav-item active" type="button" data-page="verify" aria-current="page" title="Verify &amp; Samples">
         <svg class="icon" aria-hidden="true">
           <use href="#icon-scan" />
         </svg>
         <span>Verify &amp; Samples</span>
       </button>
-      <button class="nav-item" type="button" data-page="history" id="history-nav-button">
+      <a class="nav-item" href="/history" id="history-nav-button" title="History">
         <svg class="icon" aria-hidden="true">
           <use href="#icon-history" />
         </svg>
         <span>History</span>
-      </button>
-      <button class="nav-item" type="button" data-page="how-to-use">
+      </a>
+      <button class="nav-item" type="button" data-page="how-to-use" title="How to Use">
         <svg class="icon" aria-hidden="true">
           <use href="#icon-guide" />
         </svg>
         <span>How to Use</span>
       </button>
-      <button class="nav-item" type="button" data-page="how-it-works">
+      <button class="nav-item" type="button" data-page="how-it-works" title="How It Works">
         <svg class="icon" aria-hidden="true">
           <use href="#icon-book" />
         </svg>
@@ -132,13 +144,15 @@
       </button>
     </nav>
     <div class="sidebar-footer">
-      <a class="api-link" href="/">Homepage <svg class="icon" aria-hidden="true">
+      <a class="api-link" href="/" title="Homepage"><span>Homepage</span> <svg class="icon" aria-hidden="true">
           <use href="#icon-external" />
         </svg></a>
-      <a class="api-link" href="/docs">API documentation <svg class="icon" aria-hidden="true">
+      <a class="api-link" href="/docs" title="API documentation"><span>API documentation</span> <svg class="icon" aria-hidden="true">
           <use href="#icon-external" />
         </svg></a>
     </div>
+    <div class="sidebar-resizer" id="sidebar-resizer" role="separator" aria-orientation="vertical"
+      aria-label="Resize sidebar" title="Drag to resize sidebar"></div>
   </aside>
 
   <main class="shell" id="main">
@@ -301,79 +315,7 @@
       </section>
     </section>
 
-    <!-- PAGE 2: Saved History -->
-    <section class="workspace-page" id="page-history" aria-labelledby="history-page-title" hidden>
-      <div class="page-banner">
-        <div class="banner-copy">
-          <span class="banner-kicker">Saved Reports</span>
-          <h1 id="history-page-title">Your verification <span class="cursive-accent">history.</span></h1>
-          <p>Review past checks, filter by verdict, or open any saved report again.</p>
-          <ul class="banner-chips" aria-label="History features">
-            <li>Auto-Saved Checks</li>
-            <li>Verdict Filters</li>
-            <li>Shareable Links</li>
-          </ul>
-        </div>
-        <div class="banner-art" aria-hidden="true">
-          <img src="/static/images/banner-history.jpg?v=3" alt="" loading="lazy" decoding="async">
-          <span class="banner-badge">Report Vault</span>
-        </div>
-      </div>
-
-      <div class="card history-auth-prompt" id="history-auth-prompt" hidden>
-        <h2>Sign in to view your saved history</h2>
-        <p class="muted">Every claim you verify while signed in is saved automatically so you can revisit and share it
-          anytime.</p>
-        <div class="actions">
-          <a class="primary" href="/signin">Sign in</a>
-          <a class="outline" href="/signup">Create free account</a>
-        </div>
-      </div>
-
-      <div class="card history-panel chrome-history-shell" id="history-panel" hidden>
-        <div class="chrome-history-toolbar">
-          <div class="chrome-search-wrap">
-            <svg class="icon" aria-hidden="true">
-              <use href="#icon-search" />
-            </svg>
-            <input type="search" id="history-search" placeholder="Search verification history…"
-              aria-label="Search verification history" autocomplete="off">
-          </div>
-          <div class="actions history-controls">
-            <label class="sr-only" for="history-filter">Filter by verdict</label>
-            <select id="history-filter">
-              <option value="">All verdicts</option>
-              <option>REAL</option>
-              <option>FALSE</option>
-              <option>MISLEADING</option>
-              <option>UNVERIFIED</option>
-            </select>
-            <button class="quiet danger" id="clear-history" type="button">Clear history</button>
-          </div>
-        </div>
-        <div class="chrome-history-body">
-          <aside class="chrome-history-rail" aria-label="History filters">
-            <button type="button" class="chrome-rail-tab is-active" data-verdict="">All checks</button>
-            <button type="button" class="chrome-rail-tab" data-verdict="REAL">Supported</button>
-            <button type="button" class="chrome-rail-tab" data-verdict="MISLEADING">Misleading</button>
-            <button type="button" class="chrome-rail-tab" data-verdict="FALSE">False</button>
-            <button type="button" class="chrome-rail-tab" data-verdict="UNVERIFIED">Unverified</button>
-            <p class="chrome-history-count muted" id="history-count"></p>
-          </aside>
-          <div class="chrome-history-feed">
-            <p id="history-status" role="status"></p>
-            <div class="history-list chrome-history-groups" id="history-list"></div>
-            <div class="actions pagination" id="pagination" hidden>
-              <button class="outline" id="previous-page" type="button">Previous</button>
-              <span id="history-page"></span>
-              <button class="outline" id="next-page" type="button">Next</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- PAGE 3: How to Use -->
+    <!-- PAGE 2: How to Use -->
     <section class="workspace-page" id="page-how-to-use" aria-labelledby="how-to-use-title" hidden>
       <div class="page-banner">
         <div class="banner-copy">

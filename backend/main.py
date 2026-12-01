@@ -153,6 +153,10 @@ if os.path.isdir(FRONTEND_DIR):
     async def serve_app():
         return _serve_frontend_page("app.html")
 
+    @app.get("/history", include_in_schema=False)
+    async def serve_history():
+        return _serve_frontend_page("history.html")
+
     @app.get("/signin", include_in_schema=False)
     async def serve_signin():
         return _serve_frontend_page("signin.html")
