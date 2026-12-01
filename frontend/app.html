@@ -5,8 +5,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description"
-    content="VerifyNews workspace — verify claims, explore samples, view saved history, and learn how it works.">
-  <title>VerifyNews | Workspace</title>
+    content="Verify With Me workspace — verify claims, explore samples, view saved history, and learn how it works.">
+  <title>Verify With Me | Workspace</title>
   <link rel="icon" type="image/svg+xml"
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2306b6d4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22s7-3.5 7-10V5l-7-3-7 3v7c0 6.5 7 10 7 10Z'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -14,8 +14,8 @@
   <link
     href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Dancing+Script:wght@700&family=Space+Grotesk:wght@500;600;700&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/styles.css">
-  <script src="/static/js/app.js" defer></script>
+  <link rel="stylesheet" href="/static/css/styles.css?v=13">
+  <script src="/static/js/app.js?v=4" defer></script>
 </head>
 
 <body>
@@ -77,30 +77,34 @@
 
   <header class="site-header">
     <div class="shell topbar">
-      <a class="mobile-brand" href="/" aria-label="VerifyNews home">
+      <a class="mobile-brand" href="/" aria-label="Verify With Me home">
         <span class="brand-mark"><svg class="icon" aria-hidden="true">
             <use href="#icon-shield" />
           </svg></span>
-        Verify<span>News</span>
+        Verify <span>With Me</span>
       </a>
       <p class="breadcrumb"><a href="/">Home</a> <span aria-hidden="true">/</span> <strong id="page-breadcrumb">Verify
           &amp; Samples</strong></p>
-      <button type="button" class="outline account-button" id="account-button">
-        <svg class="icon" aria-hidden="true">
-          <use href="#icon-user" />
-        </svg>
-        <span id="account-button-label">Sign in</span>
-      </button>
+      <div class="topbar-right">
+        <span class="status-pill" title="Semantic Vector Search &amp; Live News Cross-Check"><span class="status-dot" aria-hidden="true"></span>AI + Vector RAG</span>
+        <button type="button" class="outline account-button" id="account-button">
+          <svg class="icon" aria-hidden="true">
+            <use href="#icon-user" />
+          </svg>
+          <span id="account-button-label">Sign in</span>
+        </button>
+      </div>
     </div>
   </header>
 
   <aside class="sidebar">
-    <a class="brand" href="/" aria-label="VerifyNews home">
+    <a class="brand" href="/" aria-label="Verify With Me home">
       <span class="brand-mark"><svg class="icon" aria-hidden="true">
           <use href="#icon-shield" />
         </svg></span>
-      Verify<span>News</span>
+      Verify <span>With Me</span>
     </a>
+    <p class="nav-label">Workspace</p>
     <nav class="side-nav" aria-label="Workspace pages">
       <button class="nav-item active" type="button" data-page="verify" aria-current="page">
         <svg class="icon" aria-hidden="true">
@@ -145,21 +149,15 @@
           <span class="banner-kicker">Claim Verifier</span>
           <h1 id="verify-page-title">Check a claim or news <span class="cursive-accent">link.</span></h1>
           <p>Paste a headline, rumor, or public article URL below to check it against live news reporting.</p>
+          <ul class="banner-chips" aria-label="Capabilities">
+            <li>Live News Cross-Check</li>
+            <li>Semantic Vector RAG</li>
+            <li>Source Citations</li>
+          </ul>
         </div>
         <div class="banner-art" aria-hidden="true">
-          <svg viewBox="0 0 260 180" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M12 130 Q 65 95, 118 122 T 248 92" stroke="#155fd133" stroke-width="2" stroke-dasharray="5 5" />
-            <path d="M24 148 Q 88 118, 145 138 T 248 118" stroke="#06b6d43d" stroke-width="1.75" />
-            <circle cx="154" cy="86" r="56" stroke="#155fd126" stroke-width="1.5" stroke-dasharray="4 4" />
-            <circle cx="154" cy="86" r="40" fill="#ffffffaa" stroke="#155fd1" stroke-width="2.2" />
-            <path d="M154 57 L178 67 V87 C178 103 167 114 154 119 C141 114 130 103 130 87 V67 L154 57 Z" fill="#e8f2ff"
-              stroke="#0b60bd" stroke-width="2.2" stroke-linejoin="round" />
-            <path d="M144 88 L151 95 L166 79" stroke="#0a6146" stroke-width="2.6" stroke-linecap="round"
-              stroke-linejoin="round" />
-            <path d="M185 115 L210 140" stroke="#155fd1" stroke-width="4" stroke-linecap="round" />
-            <circle cx="94" cy="54" r="5" fill="#06b6d4" fill-opacity=".65" />
-            <circle cx="216" cy="48" r="4" fill="#6366f1" fill-opacity=".55" />
-          </svg>
+          <img src="/static/images/banner-verify.jpg?v=5" alt="" decoding="async" fetchpriority="high">
+          <span class="banner-badge">Live Verification</span>
         </div>
       </div>
 
@@ -189,7 +187,13 @@
           <textarea id="claim-text" rows="4" maxlength="12000"
             placeholder="Paste the specific claim or headline you want to check…"
             aria-describedby="text-count"></textarea>
-          <small id="text-count">0 / 12,000 characters</small>
+          <div class="field-meta">
+            <div class="signal-meter" id="signal-meter" data-level="idle">
+              <span class="signal-track" aria-hidden="true"><span class="signal-fill" id="signal-fill"></span></span>
+              <span class="signal-label" id="signal-label">Paste a claim or headline</span>
+            </div>
+            <small id="text-count">0 / 12,000 characters</small>
+          </div>
         </div>
         <div class="field" id="url-field" hidden>
           <label class="sr-only" for="claim-url">Public article URL</label>
@@ -207,13 +211,26 @@
               </svg>Paste</button>
             <button type="button" class="quiet" id="clear">Clear</button>
           </div>
-          <button type="submit" class="primary" id="verify-button"><span id="verify-label">Verify claim</span><svg
-              class="icon" aria-hidden="true">
-              <use href="#icon-arrow" />
-            </svg></button>
+          <div class="composer-submit-group">
+            <span class="shortcut-hint" aria-hidden="true"><kbd>Ctrl</kbd> + <kbd>Enter</kbd></span>
+            <button type="submit" class="primary" id="verify-button"><span id="verify-label">Verify claim</span><svg
+                class="icon" aria-hidden="true">
+                <use href="#icon-arrow" />
+              </svg></button>
+          </div>
         </div>
-        <div class="progress" id="progress" role="status" hidden><span class="spinner"
-            aria-hidden="true"></span>Checking the claim against available reporting…</div>
+        <div class="progress progress-pipeline" id="progress" role="status" hidden>
+          <div class="progress-head">
+            <span class="spinner" aria-hidden="true"></span>
+            <span>Running multi-source AI verification…</span>
+          </div>
+          <ol class="pipeline-steps" id="pipeline-steps">
+            <li data-stage="1"><span class="stage-dot" aria-hidden="true"></span>Extract claim</li>
+            <li data-stage="2"><span class="stage-dot" aria-hidden="true"></span>Search live news</li>
+            <li data-stage="3"><span class="stage-dot" aria-hidden="true"></span>Semantic RAG rank</li>
+            <li data-stage="4"><span class="stage-dot" aria-hidden="true"></span>Score verdict</li>
+          </ol>
+        </div>
       </form>
 
       <section id="report" class="report" aria-labelledby="report-heading" hidden>
@@ -262,6 +279,24 @@
                 Chandrayaan-3 near the Moon’s south pole.</span></span><svg class="icon" aria-hidden="true">
               <use href="#icon-external" />
             </svg></button>
+          <button class="card example" type="button"><span><small>Global Health</small><span data-claim>WHO declared an
+                end to the COVID-19 global health emergency in May 2023.</span></span><svg class="icon"
+              aria-hidden="true">
+              <use href="#icon-external" />
+            </svg></button>
+        </div>
+      </section>
+
+      <section class="card verdict-scale" aria-labelledby="scale-title">
+        <div class="scale-head">
+          <h2 id="scale-title">How verdicts are scored</h2>
+          <p class="muted">Every claim is rated against retrieved reporting—never guessed.</p>
+        </div>
+        <div class="scale-grid">
+          <div class="scale-item"><span class="scale-dot is-true" aria-hidden="true"></span><div><strong>Supported</strong><small>Multiple credible sources confirm the claim.</small></div></div>
+          <div class="scale-item"><span class="scale-dot is-mixed" aria-hidden="true"></span><div><strong>Mixed / Partial</strong><small>Parts are accurate, but key context is missing.</small></div></div>
+          <div class="scale-item"><span class="scale-dot is-unverified" aria-hidden="true"></span><div><strong>Unverified</strong><small>Insufficient live reporting to confirm or refute.</small></div></div>
+          <div class="scale-item"><span class="scale-dot is-false" aria-hidden="true"></span><div><strong>Misleading / False</strong><small>Directly contradicted by verified reporting.</small></div></div>
         </div>
       </section>
     </section>
@@ -269,10 +304,19 @@
     <!-- PAGE 2: Saved History -->
     <section class="workspace-page" id="page-history" aria-labelledby="history-page-title" hidden>
       <div class="page-banner">
-        <div>
+        <div class="banner-copy">
           <span class="banner-kicker">Saved Reports</span>
           <h1 id="history-page-title">Your verification <span class="cursive-accent">history.</span></h1>
           <p>Review past checks, filter by verdict, or open any saved report again.</p>
+          <ul class="banner-chips" aria-label="History features">
+            <li>Auto-Saved Checks</li>
+            <li>Verdict Filters</li>
+            <li>Shareable Links</li>
+          </ul>
+        </div>
+        <div class="banner-art" aria-hidden="true">
+          <img src="/static/images/banner-history.jpg?v=3" alt="" loading="lazy" decoding="async">
+          <span class="banner-badge">Report Vault</span>
         </div>
       </div>
 
@@ -286,24 +330,45 @@
         </div>
       </div>
 
-      <div class="card history-panel" id="history-panel" hidden>
-        <div class="actions history-controls">
-          <label for="history-filter">Filter by verdict</label>
-          <select id="history-filter">
-            <option value="">All verdicts</option>
-            <option>REAL</option>
-            <option>FALSE</option>
-            <option>MISLEADING</option>
-            <option>UNVERIFIED</option>
-          </select>
-          <button class="quiet danger" id="clear-history" type="button">Clear all history</button>
+      <div class="card history-panel chrome-history-shell" id="history-panel" hidden>
+        <div class="chrome-history-toolbar">
+          <div class="chrome-search-wrap">
+            <svg class="icon" aria-hidden="true">
+              <use href="#icon-search" />
+            </svg>
+            <input type="search" id="history-search" placeholder="Search verification history…"
+              aria-label="Search verification history" autocomplete="off">
+          </div>
+          <div class="actions history-controls">
+            <label class="sr-only" for="history-filter">Filter by verdict</label>
+            <select id="history-filter">
+              <option value="">All verdicts</option>
+              <option>REAL</option>
+              <option>FALSE</option>
+              <option>MISLEADING</option>
+              <option>UNVERIFIED</option>
+            </select>
+            <button class="quiet danger" id="clear-history" type="button">Clear history</button>
+          </div>
         </div>
-        <p id="history-status" role="status"></p>
-        <ul class="history-list" id="history-list"></ul>
-        <div class="actions pagination" id="pagination" hidden>
-          <button class="outline" id="previous-page" type="button">Previous</button>
-          <span id="history-page"></span>
-          <button class="outline" id="next-page" type="button">Next</button>
+        <div class="chrome-history-body">
+          <aside class="chrome-history-rail" aria-label="History filters">
+            <button type="button" class="chrome-rail-tab is-active" data-verdict="">All checks</button>
+            <button type="button" class="chrome-rail-tab" data-verdict="REAL">Supported</button>
+            <button type="button" class="chrome-rail-tab" data-verdict="MISLEADING">Misleading</button>
+            <button type="button" class="chrome-rail-tab" data-verdict="FALSE">False</button>
+            <button type="button" class="chrome-rail-tab" data-verdict="UNVERIFIED">Unverified</button>
+            <p class="chrome-history-count muted" id="history-count"></p>
+          </aside>
+          <div class="chrome-history-feed">
+            <p id="history-status" role="status"></p>
+            <div class="history-list chrome-history-groups" id="history-list"></div>
+            <div class="actions pagination" id="pagination" hidden>
+              <button class="outline" id="previous-page" type="button">Previous</button>
+              <span id="history-page"></span>
+              <button class="outline" id="next-page" type="button">Next</button>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -311,10 +376,19 @@
     <!-- PAGE 3: How to Use -->
     <section class="workspace-page" id="page-how-to-use" aria-labelledby="how-to-use-title" hidden>
       <div class="page-banner">
-        <div>
+        <div class="banner-copy">
           <span class="banner-kicker">Quick Guide</span>
-          <h1 id="how-to-use-title">How to use <span class="cursive-accent">VerifyNews.</span></h1>
+          <h1 id="how-to-use-title">How to use <span class="cursive-accent">Verify With Me.</span></h1>
           <p>Four easy steps to check any news story, social media post, or link.</p>
+          <ul class="banner-chips" aria-label="Guide highlights">
+            <li>Claim Text or URL</li>
+            <li>4 Simple Steps</li>
+            <li>Transparent Sources</li>
+          </ul>
+        </div>
+        <div class="banner-art" aria-hidden="true">
+          <img src="/static/images/banner-guide.jpg?v=3" alt="" loading="lazy" decoding="async">
+          <span class="banner-badge">Quick Walkthrough</span>
         </div>
       </div>
 
@@ -359,10 +433,19 @@
     <!-- PAGE 4: How It Works -->
     <section class="workspace-page" id="page-how-it-works" aria-labelledby="how-it-works-title" hidden>
       <div class="page-banner">
-        <div>
+        <div class="banner-copy">
           <span class="banner-kicker">Behind the Scenes</span>
-          <h1 id="how-it-works-title">How VerifyNews checks a <span class="cursive-accent">claim.</span></h1>
+          <h1 id="how-it-works-title">How Verify With Me checks a <span class="cursive-accent">claim.</span></h1>
           <p>Every check follows four clear steps—no guessing, and every answer shows its sources.</p>
+          <ul class="banner-chips" aria-label="Pipeline stages">
+            <li>Claim Extraction</li>
+            <li>Semantic Ranking</li>
+            <li>Evidence Scoring</li>
+          </ul>
+        </div>
+        <div class="banner-art" aria-hidden="true">
+          <img src="/static/images/banner-how-it-works.jpg?v=6" alt="" loading="lazy" decoding="async">
+          <span class="banner-badge">4-Stage Pipeline</span>
         </div>
       </div>
 
@@ -412,7 +495,7 @@
   </main>
 
   <footer class="shell footer">
-    <span>VerifyNews</span>
+    <span>Verify With Me</span>
     <a href="/docs">API documentation <span aria-hidden="true">↗</span></a>
   </footer>
 

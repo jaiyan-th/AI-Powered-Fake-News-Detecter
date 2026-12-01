@@ -22,6 +22,9 @@ let user;
 let accountMode;
 let historyPage = 1;
 let historyRequest = 0;
+let historyItems = [];
+const dayFormat = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
+const timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 let noticeTimer;
 
 function element(tag, value, className) {
@@ -132,7 +135,30 @@ function selectMode(value) {
 }
 
 function updateCount() {
-    byId('text-count').textContent = textInput.value.length.toLocaleString() + ' / ' + textInput.maxLength.toLocaleString() + ' characters';
+    const len = textInput.value.length;
+    const trimmed = textInput.value.trim().length;
+    byId('text-count').textContent = len.toLocaleString() + ' / ' + textInput.maxLength.toLocaleString() + ' characters';
+    const meter = byId('signal-meter');
+    const fill = byId('signal-fill');
+    const label = byId('signal-label');
+    if (!meter || !fill || !label) return;
+    if (trimmed === 0) {
+        meter.dataset.level = 'idle';
+        fill.style.width = '0%';
+        label.textContent = 'Paste a claim or headline';
+    } else if (trimmed < 20) {
+        meter.dataset.level = 'short';
+        fill.style.width = '30%';
+        label.textContent = 'Add a bit more context';
+    } else if (trimmed < 90) {
+        meter.dataset.level = 'good';
+        fill.style.width = '68%';
+        label.textContent = 'Clear headline ready';
+    } else {
+        meter.dataset.level = 'rich';
+        fill.style.width = '100%';
+        label.textContent = 'Detailed claim context';
+    }
 }
 
 function publicWebUrl(value) {
@@ -218,11 +244,28 @@ async function verify(event) {
     button.disabled = true;
     byId('verify-label').textContent = 'Checking…';
     byId('progress').hidden = false;
+    const stageNodes = [...document.querySelectorAll('#pipeline-steps li')];
+    let stage = 1;
+    const setStage = (current) => {
+        stageNodes.forEach((node) => {
+            const s = Number(node.dataset.stage);
+            node.classList.toggle('is-done', s < current);
+            node.classList.toggle('is-active', s === current);
+        });
+    };
+    setStage(stage);
+    const stageTimer = setInterval(() => {
+        if (stage < stageNodes.length) {
+            stage += 1;
+            setStage(stage);
+        }
+    }, 1200);
     try {
         renderReport(await api('/verify', { method: 'POST', body: { [mode]: value } }));
     } catch (error) {
         message('verify-error', error.message);
     } finally {
+        clearInterval(stageTimer);
         button.disabled = false;
         byId('verify-label').textContent = 'Verify claim';
         byId('progress').hidden = true;
@@ -307,8 +350,10 @@ async function loadHistory(page) {
             return;
         }
         historyPage = page;
-        message('history-status', data.items.length ? '' : 'No saved reports match this view.');
-        list.replaceChildren(...data.items.map(renderHistoryItem));
+        historyItems = data.items || [];
+        const countEl = byId('history-count');
+        if (countEl) countEl.textContent = (data.total ?? historyItems.length) + ' saved ' + ((data.total ?? historyItems.length) === 1 ? 'check' : 'checks');
+        renderHistoryList();
         byId('pagination').hidden = data.total_pages <= 1;
         byId('previous-page').disabled = page <= 1;
         byId('next-page').disabled = page >= data.total_pages;
@@ -319,10 +364,61 @@ async function loadHistory(page) {
     }
 }
 
+function formatDayHeading(value) {
+    if (!value) return 'Earlier';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return 'Earlier';
+    const now = new Date();
+    const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+    const yesterday = new Date(now);
+    yesterday.setDate(now.getDate() - 1);
+    const label = dayFormat.format(date);
+    if (sameDay(date, now)) return 'Today — ' + label;
+    if (sameDay(date, yesterday)) return 'Yesterday — ' + label;
+    return label;
+}
+
+function renderHistoryList() {
+    const list = byId('history-list');
+    const query = (byId('history-search')?.value || '').trim().toLowerCase();
+    const filtered = query
+        ? historyItems.filter((item) => (item.primary_claim || '').toLowerCase().includes(query))
+        : historyItems;
+    message('history-status', filtered.length ? '' : (query ? 'No matching history entries found.' : 'No saved reports match this view.'));
+    if (!filtered.length) {
+        list.replaceChildren();
+        return;
+    }
+    const groups = new Map();
+    for (const item of filtered) {
+        const day = formatDayHeading(item.created_at);
+        if (!groups.has(day)) groups.set(day, []);
+        groups.get(day).push(item);
+    }
+    const cards = [];
+    for (const [day, items] of groups) {
+        const card = element('section', '', 'history-day-group');
+        card.append(element('h2', day, 'history-day-heading'));
+        const ul = element('ul', '', 'chrome-history-rows');
+        ul.append(...items.map(renderHistoryItem));
+        card.append(ul);
+        cards.push(card);
+    }
+    list.replaceChildren(...cards);
+}
+
 function renderHistoryItem(item) {
-    const row = document.createElement('li');
-    const open = element('button', item.primary_claim, 'quiet history-item');
-    open.append(element('small', [verdictLabels[item.verdict], formatDate(item.created_at)].filter(Boolean).join(' · ')));
+    const row = element('li', '', 'chrome-history-row');
+    const parsed = item.created_at ? new Date(item.created_at) : null;
+    const timeText = parsed && !Number.isNaN(parsed.getTime()) ? timeFormat.format(parsed) : '';
+    const timeEl = element('span', timeText, 'chrome-row-time');
+
+    const dot = element('span', '', 'chrome-row-dot');
+    dot.dataset.kind = item.verdict;
+
+    const open = element('button', '', 'quiet chrome-row-link');
+    open.append(element('span', item.primary_claim, 'chrome-row-title'));
+    open.append(badge(item.verdict, verdictLabels[item.verdict] || item.verdict));
     open.addEventListener('click', async () => {
         open.disabled = true;
         try {
@@ -335,10 +431,12 @@ function renderHistoryItem(item) {
             open.disabled = false;
         }
     });
-    const remove = element('button', 'Delete', 'quiet danger');
+
+    const remove = element('button', '✕', 'quiet danger chrome-row-delete');
+    remove.title = 'Remove from history';
     remove.setAttribute('aria-label', 'Delete report for ' + item.primary_claim);
     remove.addEventListener('click', () => deleteHistory('/' + item.id, 'Delete this saved report?', remove));
-    row.append(open, remove);
+    row.append(timeEl, dot, open, remove);
     return row;
 }
 
@@ -354,9 +452,27 @@ async function deleteHistory(path, prompt, button) {
     }
 }
 
+byId('history-search')?.addEventListener('input', renderHistoryList);
+document.querySelectorAll('.chrome-rail-tab').forEach((tab) => {
+    tab.addEventListener('click', () => {
+        document.querySelectorAll('.chrome-rail-tab').forEach((t) => t.classList.toggle('is-active', t === tab));
+        byId('history-filter').value = tab.dataset.verdict || '';
+        loadHistory(1);
+    });
+});
+byId('history-filter').addEventListener('change', () => {
+    const val = byId('history-filter').value;
+    document.querySelectorAll('.chrome-rail-tab').forEach((t) => t.classList.toggle('is-active', (t.dataset.verdict || '') === val));
+});
 byId('mode-text').onclick = () => selectMode('text');
 byId('mode-url').onclick = () => selectMode('url');
 textInput.oninput = updateCount;
+textInput.addEventListener('keydown', (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+        event.preventDefault();
+        byId('verify-form').requestSubmit();
+    }
+});
 byId('verify-form').onsubmit = verify;
 byId('clear').onclick = () => {
     const input = mode === 'text' ? textInput : urlInput;
@@ -385,7 +501,7 @@ byId('paste').onclick = async () => {
 
 function reportText() {
     return [
-        'VerifyNews — ' + verdictLabels[report.verdict] + ' (' + report.confidence + '% verification confidence)',
+        'Verify With Me — ' + verdictLabels[report.verdict] + ' (' + report.confidence + '% verification confidence)',
         report.claim.primary_claim, report.explanation || report.summary,
         ...(report.limitations || []),
         ...report.sources.map((source) => [source.title, publicWebUrl(source.url)].filter(Boolean).join(' — '))
@@ -421,7 +537,7 @@ byId('share-report').onclick = () => report && openShareDialog(reportText());
 byId('share-copy').onclick = () => copyReport(byId('manual-copy').value);
 byId('share-device').onclick = async () => {
     try {
-        await navigator.share({ title: 'VerifyNews report', text: byId('manual-copy').value });
+        await navigator.share({ title: 'Verify With Me report', text: byId('manual-copy').value });
     } catch (error) {
         if (error.name !== 'AbortError') message('share-status', 'Device sharing is unavailable. Use Copy text to share this report.');
     }
