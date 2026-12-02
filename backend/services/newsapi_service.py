@@ -12,6 +12,7 @@ import httpx
 
 from backend.core.config import settings
 from backend.core.exceptions import SearchProviderError
+from backend.core.resilience import CircuitBreaker
 
 logger = logging.getLogger("news_verification.newsapi_service")
 
@@ -23,6 +24,7 @@ class NewsAPIService:
         self.base_url = "https://newsapi.org/v2/everything"
         self.top_headlines_url = "https://newsapi.org/v2/top-headlines"
         self.timeout = settings.REQUEST_TIMEOUT_SECONDS
+        self.breaker = CircuitBreaker("newsapi", failure_threshold=3, recovery_seconds=90.0)
 
     def is_configured(self) -> bool:
         return bool(self.api_key)
@@ -153,6 +155,8 @@ class NewsAPIService:
         if not self.is_configured():
             logger.info("NewsAPI key not configured; skipping NewsAPI search.")
             return []
+        if not self.breaker.allow_request():
+            raise SearchProviderError("NewsAPI circuit breaker is open due to recent rate limit or auth errors.")
 
         clean_queries = []
         seen_q = set()
@@ -190,7 +194,11 @@ class NewsAPIService:
                 logger.warning(f"NewsAPI query failed: {res}")
 
         if not all_articles and len(errors) == len(clean_queries):
+            msg = str(errors[0])
+            is_auth_or_limit = "401" in msg or "429" in msg
+            self.breaker.record_failure(msg, open_immediately=is_auth_or_limit, cooldown_seconds=180.0 if is_auth_or_limit else 60.0)
             raise SearchProviderError(f"All NewsAPI queries failed: {errors[0]}")
 
+        self.breaker.record_success()
         logger.info(f"NewsAPI retrieved {len(all_articles)} unique articles across {len(clean_queries)} queries.")
         return all_articles

@@ -17,6 +17,7 @@ from backend.schemas.verification import (
 )
 from backend.services.article_extractor import ArticleExtractor, ExtractedArticle
 from backend.core.exceptions import ArticleExtractionError
+from backend.core.resilience import TTLCache
 from backend.services.claim_extractor import ClaimExtractor
 from backend.services.query_generator import QueryGenerator
 from backend.services.newsapi_service import NewsAPIService
@@ -55,8 +56,14 @@ class VerificationPipeline:
         self.vector_service = vector_service
         self.evidence_analyzer = evidence_analyzer
         self.verdict_generator = verdict_generator
+        self._response_cache = TTLCache(ttl_seconds=300.0, max_entries=128)
 
     async def verify(self, request: VerificationRequest) -> VerificationResponse:
+        cache_key = f"url:{request.url}" if request.url else f"text:{(request.text or '').strip()}"
+        cached_response = self._response_cache.get(cache_key)
+        if cached_response is not None:
+            return cached_response.model_copy(deep=True)
+
         verification_id = str(uuid.uuid4())
         pipeline_start = time.perf_counter()
         pipeline_stages: List[PipelineStage] = []
@@ -157,9 +164,9 @@ class VerificationPipeline:
         failed_providers = []
 
         newsapi_res, serpapi_res, web_res = await asyncio.gather(
-            self.newsapi_service.search(search_queries),
-            self.serpapi_service.search_google_news(search_queries),
-            self.web_scraper_service.search_web(search_queries),
+            asyncio.wait_for(self.newsapi_service.search(search_queries), timeout=14.0),
+            asyncio.wait_for(self.serpapi_service.search_google_news(search_queries), timeout=14.0),
+            asyncio.wait_for(self.web_scraper_service.search_web(search_queries), timeout=14.0),
             return_exceptions=True
         )
 
@@ -198,26 +205,53 @@ class VerificationPipeline:
 
         # STAGE 5B: Online Content Scraping Enrichment
         t0 = time.perf_counter()
-        normalized_articles = await self.web_scraper_service.enrich_articles(normalized_articles)
+        try:
+            normalized_articles = await asyncio.wait_for(
+                self.web_scraper_service.enrich_articles(normalized_articles),
+                timeout=12.0,
+            )
+            scrape_status = "COMPLETED" if settings.WEB_SCRAPING_ENABLED else "SKIPPED"
+        except Exception as exc:
+            logger.warning("Online content enrichment timed out or failed (%s); continuing with snippets.", type(exc).__name__)
+            scrape_status = "DEGRADED"
         enriched_count = sum(1 for art in normalized_articles if art.get("scraped_online"))
         stage_duration = round((time.perf_counter() - t0) * 1000, 2)
         pipeline_stages.append(PipelineStage(
             stage="online_content_scraping",
-            status="COMPLETED" if settings.WEB_SCRAPING_ENABLED else "SKIPPED",
+            status=scrape_status,
             duration_ms=stage_duration,
             details={"enriched_articles": enriched_count}
         ))
 
-        # STAGE 6: Semantic Vector Indexing & Retrieval
+        # STAGE 6: Semantic Vector Indexing & Retrieval (with keyword fallback)
         t0 = time.perf_counter()
-        retrieved_evidence = await run_in_threadpool(
-            self.vector_service.search, verification_id, normalized_articles,
-            claim_info.primary_claim, settings.TOP_K_EVIDENCE
-        )
+        vector_status = "COMPLETED"
+        try:
+            retrieved_evidence = await run_in_threadpool(
+                self.vector_service.search, verification_id, normalized_articles,
+                claim_info.primary_claim, settings.TOP_K_EVIDENCE
+            )
+        except Exception as exc:
+            logger.warning("Vector search failed (%s); falling back to keyword ranking.", type(exc).__name__)
+            vector_status = "DEGRADED"
+            claim_tokens = {w for w in re.findall(r"[a-zA-Z0-9]{3,}", claim_info.primary_claim.lower())}
+            scored = []
+            for art in normalized_articles:
+                text = f"{art.get('title', '')} {art.get('content', '')}".lower()
+                overlap = sum(1 for tok in claim_tokens if tok in text)
+                score = round(min(1.0, overlap / max(1, len(claim_tokens))), 3)
+                scored.append((score, {
+                    **art,
+                    "content_snippet": (art.get("content") or art.get("title") or "")[:500],
+                    "relevance_score": score,
+                }))
+            scored.sort(key=lambda pair: pair[0], reverse=True)
+            retrieved_evidence = [item for _, item in scored[: settings.TOP_K_EVIDENCE]]
+
         stage_duration = round((time.perf_counter() - t0) * 1000, 2)
         pipeline_stages.append(PipelineStage(
             stage="semantic_vector_retrieval",
-            status="COMPLETED",
+            status=vector_status,
             duration_ms=stage_duration,
             details={"top_k_retrieved": len(retrieved_evidence)}
         ))
@@ -265,6 +299,8 @@ class VerificationPipeline:
 
         # Update final elapsed time
         verdict_response.processing_time_ms = round((time.perf_counter() - pipeline_start) * 1000, 2)
+        if verdict_response.sources and not failed_providers:
+            self._response_cache.set(cache_key, verdict_response.model_copy(deep=True))
         logger.info(
             f"[{verification_id}] Completed verification: verdict={verdict_response.verdict.value} "
             f"confidence={verdict_response.confidence}% ({verdict_response.processing_time_ms}ms)"

@@ -2,10 +2,15 @@
 Neon PostgreSQL Database Engine & Session Management using SQLAlchemy
 """
 
+import logging
+import time
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from sqlalchemy import create_engine
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import declarative_base, sessionmaker
 from backend.core.config import settings
+
+logger = logging.getLogger("news_verification.database")
 
 
 def normalize_database_url(raw_url: str) -> str:
@@ -57,7 +62,7 @@ Base = declarative_base()
 
 
 def get_db_session():
-    """Dependency generator for FastAPI routes"""
+    """Dependency generator for FastAPI routes with automatic rollback on error."""
     if SessionLocal.kw.get("bind") is None and engine is None:
         raise RuntimeError(
             "DATABASE_URL is not configured. Set a PostgreSQL connection string in .env or environment variables."
@@ -65,16 +70,28 @@ def get_db_session():
     db = SessionLocal()
     try:
         yield db
+    except Exception:
+        db.rollback()
+        raise
     finally:
         db.close()
 
 
-def init_db():
-    """Create all database tables on startup"""
+def init_db(max_attempts: int = 4):
+    """Create all database tables on startup with retry for Neon serverless cold-starts."""
     if SessionLocal.kw.get("bind") is None and engine is None:
         raise RuntimeError(
             "DATABASE_URL is not configured. Set a PostgreSQL connection string in .env or environment variables."
         )
     import backend.db.models  # Ensure models are imported
     target_engine = SessionLocal.kw.get("bind") or engine
-    Base.metadata.create_all(bind=target_engine)
+    for attempt in range(max_attempts):
+        try:
+            Base.metadata.create_all(bind=target_engine)
+            return
+        except OperationalError as exc:
+            if attempt == max_attempts - 1:
+                raise
+            delay = 2 ** attempt
+            logger.warning(f"Database init attempt {attempt + 1}/{max_attempts} failed ({exc}); retrying in {delay}s...")
+            time.sleep(delay)

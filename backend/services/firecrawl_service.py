@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from backend.core.config import settings
+from backend.core.resilience import CircuitBreaker
 
 logger = logging.getLogger("news_verification.firecrawl_service")
 
@@ -36,6 +37,7 @@ class FirecrawlService:
         self.api_key = raw_key.strip() if isinstance(raw_key, str) and raw_key.strip() else None
         self.base_url = "https://api.firecrawl.dev/v1"
         self.timeout = settings.FIRECRAWL_TIMEOUT_SECONDS
+        self.breaker = CircuitBreaker("firecrawl", failure_threshold=4, recovery_seconds=90.0)
 
     def is_configured(self) -> bool:
         return bool(self.api_key)
@@ -48,7 +50,7 @@ class FirecrawlService:
 
     def scrape_url(self, url: str) -> Optional[Dict[str, Any]]:
         """Synchronously scrape a single public URL using Firecrawl /v1/scrape."""
-        if not self.is_configured():
+        if not self.is_configured() or not self.breaker.allow_request():
             return None
         try:
             with httpx.Client(timeout=self.timeout) as client:
@@ -61,9 +63,14 @@ class FirecrawlService:
                         "onlyMainContent": True,
                     },
                 )
+            if resp.status_code in (401, 402, 429):
+                self.breaker.record_failure(f"HTTP {resp.status_code}", open_immediately=True, cooldown_seconds=180.0)
+                logger.warning(f"Firecrawl scrape HTTP {resp.status_code} for {url}")
+                return None
             if resp.status_code != 200:
                 logger.warning(f"Firecrawl scrape HTTP {resp.status_code} for {url}")
                 return None
+            self.breaker.record_success()
             payload = resp.json()
             if not payload.get("success"):
                 return None
@@ -147,7 +154,7 @@ class FirecrawlService:
 
     async def search(self, queries: List[str]) -> List[Dict[str, Any]]:
         """Run Firecrawl web search concurrently across the top 2 queries."""
-        if not self.is_configured() or not queries:
+        if not self.is_configured() or not queries or not self.breaker.allow_request():
             return []
 
         clean_queries = [q.strip() for q in queries[:2] if q and len(q.strip()) >= 3]

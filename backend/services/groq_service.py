@@ -13,6 +13,7 @@ from groq import APIConnectionError, APIStatusError, APITimeoutError, Authentica
 
 from backend.core.config import settings
 from backend.core.exceptions import LLMServiceError
+from backend.core.resilience import CircuitBreaker
 
 logger = logging.getLogger("news_verification.groq_service")
 
@@ -47,6 +48,7 @@ class GroqService:
         raw_key = api_key if api_key is not None else settings.GROQ_API_KEY
         self.api_key = raw_key.strip() if isinstance(raw_key, str) and raw_key.strip() else None
         self.client: Optional[Groq] = None
+        self.breaker = CircuitBreaker("groq", failure_threshold=4, recovery_seconds=45.0)
         if self.api_key:
             try:
                 self.client = Groq(api_key=self.api_key, max_retries=0)
@@ -101,6 +103,8 @@ class GroqService:
         """Calls Groq ChatCompletion enforcing JSON object response with retries and model fallback."""
         if not self.client:
             raise LLMServiceError("Groq API key is not configured or client is unavailable.")
+        if not self.breaker.allow_request():
+            raise LLMServiceError("Groq circuit breaker is open due to recent upstream failures.")
 
         candidates = self._model_candidates(model)
         max_attempts = max(settings.GROQ_MAX_RETRIES, len(candidates))
@@ -121,10 +125,13 @@ class GroqService:
                     timeout=settings.GROQ_TIMEOUT_SECONDS,
                 )
                 raw_content = response.choices[0].message.content or ""
-                return _extract_json_object(raw_content)
+                parsed = _extract_json_object(raw_content)
+                self.breaker.record_success()
+                return parsed
 
             except AuthenticationError as ae:
                 logger.error("Groq authentication failed; check GROQ_API_KEY.")
+                self.breaker.record_failure("auth_error", open_immediately=True, cooldown_seconds=180.0)
                 raise LLMServiceError("Groq API authentication failed. Verify GROQ_API_KEY.") from ae
 
             except json.JSONDecodeError as je:
@@ -156,4 +163,5 @@ class GroqService:
                 last_error = e
                 logger.warning(f"Groq API call attempt {attempt + 1} failed ({selected_model}): {e}")
 
+        self.breaker.record_failure(str(last_error))
         raise LLMServiceError(f"Groq API failure after {max_attempts} attempts: {last_error}")

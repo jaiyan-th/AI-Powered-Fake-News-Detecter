@@ -237,13 +237,20 @@ class WebScraperService:
             return articles
 
         semaphore = asyncio.Semaphore(settings.SCRAPE_MAX_CONCURRENCY)
+        direct_only_extractor = ArticleExtractor(
+            timeout=settings.SCRAPE_TIMEOUT_SECONDS,
+            min_length=120,
+            firecrawl_service=None,
+        )
 
-        async def _scrape_one(art: Dict[str, Any]) -> bool:
+        async def _scrape_one(idx: int, art: Dict[str, Any]) -> bool:
             url = art["url"]
+            # Conserve Firecrawl credits: allow Firecrawl fallback only on top 3 candidates
+            extractor = self.article_extractor if idx < 3 else direct_only_extractor
             async with semaphore:
                 try:
                     extracted = await asyncio.wait_for(
-                        run_in_threadpool(self.article_extractor.extract, url),
+                        run_in_threadpool(extractor.extract, url),
                         timeout=settings.SCRAPE_TIMEOUT_SECONDS + 1.0,
                     )
                     if extracted and len(extracted.content) > len(str(art.get("content") or "")):
@@ -258,7 +265,10 @@ class WebScraperService:
                     logger.debug(f"Online scrape enrichment skipped for {url}: {type(exc).__name__}")
                 return False
 
-        outcomes = await asyncio.gather(*(_scrape_one(art) for art in candidates), return_exceptions=True)
+        outcomes = await asyncio.gather(
+            *(_scrape_one(idx, art) for idx, art in enumerate(candidates)),
+            return_exceptions=True,
+        )
         enriched_count = sum(1 for item in outcomes if item is True)
         logger.info(f"Online web scraper enriched {enriched_count}/{len(candidates)} candidate articles with full text.")
         return articles

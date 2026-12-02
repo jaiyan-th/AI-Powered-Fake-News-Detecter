@@ -6,7 +6,7 @@ from pathlib import Path
 from secrets import token_urlsafe
 from typing import Optional
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from pydantic import Field, model_validator
+from pydantic import AliasChoices, Field, model_validator
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
@@ -34,7 +34,11 @@ class Settings(BaseSettings):
 
     # API Keys
     GROQ_API_KEY: Optional[str] = Field(default=None, description="Groq API Key for LLM inference")
-    NEWS_API_KEY: Optional[str] = Field(default=None, description="NewsAPI Key for real-time news retrieval")
+    NEWS_API_KEY: Optional[str] = Field(
+        default=None,
+        validation_alias=AliasChoices("NEWS_API_KEY", "NEWSAPI_KEY", "News-API"),
+        description="NewsAPI Key for real-time news retrieval",
+    )
     SERPAPI_KEY: Optional[str] = Field(default=None, description="SerpAPI Key for Google News search")
     FIRECRAWL_API_KEY: Optional[str] = Field(default=None, description="Firecrawl API Key for web scraping and search")
 

@@ -445,3 +445,75 @@ async def test_firecrawl_search_and_indian_express_rss(monkeypatch):
     assert rss_results[0]["source_name"] == "The Indian Express"
     assert rss_results[0]["search_provider"] == "indian_express_rss"
     assert rss_results[0]["author"] == "Express Tech"
+
+
+def test_circuit_breaker_opens_and_recovers(monkeypatch):
+    from backend.core.resilience import CircuitBreaker
+
+    now = [100.0]
+    monkeypatch.setattr("backend.core.resilience.time.monotonic", lambda: now[0])
+
+    cb = CircuitBreaker("test", failure_threshold=2, recovery_seconds=30.0)
+    assert cb.allow_request() is True
+    cb.record_failure("err1")
+    assert cb.allow_request() is True
+    cb.record_failure("err2")
+    assert cb.allow_request() is False
+    assert cb.status()["state"] == "open"
+
+    # Advance past cooldown -> half-open probe allowed -> success closes circuit
+    now[0] = 131.0
+    assert cb.allow_request() is True
+    cb.record_success()
+    assert cb.status()["state"] == "closed"
+
+
+@pytest.mark.anyio
+async def test_pipeline_survives_vector_search_failure():
+    from backend.services.verdict_generator import VerdictGenerator
+
+    mock_extractor = MagicMock()
+    mock_claim_extractor = MagicMock()
+    claim = ClaimInfo(primary_claim="Government approved solar grid funding")
+    setattr(claim, "_cached_queries", ["solar grid funding"])
+    mock_claim_extractor.extract_claims.return_value = claim
+
+    mock_newsapi = MagicMock()
+    mock_newsapi.search = AsyncMock(return_value=[
+        {
+            "title": "Cabinet clears solar grid funding package",
+            "url": "https://reuters.com/solar-grid-funding",
+            "source_name": "Reuters",
+            "content": "The government approved a major solar grid funding package on Tuesday.",
+            "search_provider": "newsapi",
+        }
+    ])
+    mock_serpapi = MagicMock()
+    mock_serpapi.search_google_news = AsyncMock(return_value=[])
+    mock_web_scraper = MagicMock()
+    mock_web_scraper.search_web = AsyncMock(return_value=[])
+    mock_web_scraper.enrich_articles = AsyncMock(side_effect=lambda arts: arts)
+
+    mock_vector = MagicMock()
+    mock_vector.search.side_effect = RuntimeError("ONNX OOM")
+
+    mock_analyzer = MagicMock()
+    mock_analyzer.analyze_evidence_sources.return_value = []
+
+    pipeline = VerificationPipeline(
+        article_extractor=mock_extractor,
+        claim_extractor=mock_claim_extractor,
+        query_generator=MagicMock(),
+        newsapi_service=mock_newsapi,
+        serpapi_service=mock_serpapi,
+        source_normalizer=SourceNormalizer(SourceCredibilityService()),
+        vector_service=mock_vector,
+        evidence_analyzer=mock_analyzer,
+        verdict_generator=VerdictGenerator(MagicMock()),
+        web_scraper_service=mock_web_scraper,
+    )
+
+    response = await pipeline.verify(VerificationRequest(text="Government approved solar grid funding"))
+    vec_stage = next(s for s in response.pipeline_stages if s.stage == "semantic_vector_retrieval")
+    assert vec_stage.status == "DEGRADED"
+    assert vec_stage.details["top_k_retrieved"] == 1
