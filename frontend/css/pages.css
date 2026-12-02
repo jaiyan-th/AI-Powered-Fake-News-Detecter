@@ -20,8 +20,7 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { scroll-behavior: smooth; scroll-padding-top: 70px; font-size: 16.5px; }
-html:has(body.landing-page) { scroll-snap-type: y proximity; }
+html { scroll-behavior: smooth; scroll-padding-top: 5.5rem; font-size: 16.5px; }
 body {
   margin: 0;
   background:
@@ -137,12 +136,10 @@ a { color: var(--accent); text-underline-offset: .2em; }
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  min-height: calc(100dvh - 70px);
+  min-height: clamp(500px, 74vh, 680px);
   display: flex;
   align-items: center;
-  padding: clamp(2.5rem, 5vw, 4.5rem) 0;
-  scroll-snap-align: start;
-  scroll-margin-top: 70px;
+  padding: clamp(3.5rem, 6.5vw, 5.5rem) 0;
   background:
     radial-gradient(circle at 1px 1px, #155fd114 1px, transparent 0) 0 0 / 28px 28px,
     radial-gradient(ellipse at 76% 50%, #b7d7fb 0%, #dcecff 48%, #edf6ff 100%);
@@ -221,20 +218,7 @@ a { color: var(--accent); text-underline-offset: .2em; }
 .hero-trust .icon { color: var(--success); }
 
 /* Landing Sections */
-.section {
-  padding: clamp(3rem, 5vw, 4.5rem) 0;
-  scroll-margin-top: 70px;
-}
-.pipeline-section,
-.capabilities-section {
-  min-height: calc(100dvh - 70px);
-  display: flex;
-  align-items: center;
-  scroll-snap-align: start;
-}
-.cta-section {
-  scroll-snap-align: end;
-}
+.section { padding: clamp(3.2rem, 5.5vw, 4.8rem) 0; }
 .capabilities-section { background: linear-gradient(180deg, #fbfdff 0%, #f5faff 100%); border-block: 1px solid var(--line); }
 .section-intro { max-width: 72ch; margin-bottom: 2rem; }
 .section-kicker { display: inline-block; color: var(--accent); font-size: .84rem; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; margin-bottom: .45rem; }
@@ -469,7 +453,6 @@ input:focus { border-color: var(--accent); background: #fff; }
   html { font-size: 15.5px; }
   .container { width: calc(100% - 1.75rem); }
   .hero-section { min-height: auto; padding: 2.75rem 0 3.25rem; }
-  .pipeline-section, .capabilities-section { min-height: auto; display: block; }
   .hero-globe-bg::before { inset: 0 0 0 8%; opacity: .75; background-position: 60% center; }
   .hero-globe-bg::after { background: linear-gradient(90deg, #edf6fff8, #edf6ffd6 65%, #edf6ff75); }
   .hero-radar { display: none; }
