@@ -2,27 +2,28 @@
 
 [![Python](https://img.shields.io/badge/Python-3.12-blue.svg)](https://python.org)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110+-009688.svg)](https://fastapi.tiangolo.com)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon_Serverless-4169E1.svg)](https://neon.tech)
 [![Vector RAG](https://img.shields.io/badge/Vector_RAG-FastEmbed-818cf8.svg)](https://github.com/qdrant/fastembed)
 [![Groq](https://img.shields.io/badge/Groq-LLM_Inference-f97316.svg)](https://groq.com)
 [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-An **LLM + RAG-based evidence verification system** that verifies news URLs and viral text claims against real-time reporting from global and regional news sources without relying on a traditional supervised fake-news classifier.
+An **LLM + RAG-based evidence verification system** that verifies news URLs and viral text claims against real-time reporting from global and regional news sources, live web scraping, and curated RSS feeds—without relying on a traditional supervised fake-news classifier.
 
 ---
 
 ## 🎯 Core Product Objective
 
-When encountering a suspicious claim on social media or browsing the web, users should not have to manually visit multiple news portals one by one. 
+When encountering a suspicious claim on social media or browsing the web, users should not have to manually visit multiple news portals one by one.
 
 **VerifyNews** automates this multi-source investigation:
-1. **Ingests** a news article URL or pasted text claim.
-2. **Extracts** the core verifiable claim(s) and named entities using **Groq LLM**.
+1. **Ingests** a news article URL (with SSRF protection, JSON-LD parsing, **Firecrawl** fallback for bot-protected/JS-rendered sites, and URL-slug fallback) or pasted text claim.
+2. **Extracts** the core verifiable claim(s) and named entities using **Groq LLM** (with automatic model fallback chain and heuristic fallback).
 3. **Formulates** targeted search queries across multiple angles.
-4. **Retrieves** real-time news articles from **NewsAPI** and **Google News (SerpAPI)**.
-5. **Deduplicates** cross-publisher syndicated wire stories.
-6. **Indexes & Semantically Searches** evidence using **FastEmbed (`BAAI/bge-small-en-v1.5`)** and in-memory cosine similarity search.
-7. **Evaluates** stance (`SUPPORT`, `CONTRADICT`, `NEUTRAL`) and context for each retrieved source using Groq LLM.
-8. **Synthesizes** a transparent verdict: `REAL`, `FALSE`, `MISLEADING`, or `UNVERIFIED` with evidence snippets and confidence breakdown.
+4. **Retrieves** real-time reporting concurrently from **NewsAPI**, **Google News (RSS / SerpAPI)**, **Online Web Search (Firecrawl, DuckDuckGo, Bing News RSS)**, and **Curated Indian Express RSS Feeds**.
+5. **Deduplicates** cross-publisher syndicated wire stories and **enriches** top candidate URLs with full scraped article text.
+6. **Indexes & Semantically Searches** evidence using **FastEmbed (`BAAI/bge-small-en-v1.5`)** and in-memory cosine similarity search (with keyword-ranking fallback).
+7. **Evaluates** stance (`SUPPORT`, `CONTRADICT`, `NEUTRAL`) grounded in source quotes using Groq LLM.
+8. **Synthesizes** a transparent verdict (`REAL`, `FALSE`, `MISLEADING`, `UNVERIFIED`) with evidence snippets, limitations, and confidence breakdown, persisting user history in **Neon PostgreSQL**.
 
 ---
 
@@ -32,39 +33,38 @@ When encountering a suspicious claim on social media or browsing the web, users 
 USER INPUT (URL or Text)
        │
        ▼
- FastAPI Backend (/api/v1/verify)
+ FastAPI Backend (/api/v1/verify)  ──► 5-min TTL Response Cache & Rate Limiter
        │
-       ├─► [If URL] Article Extractor (newspaper3k + bs4)
-       │
+       ├─► [If URL] SSRF-Safe Article Extractor (newspaper3k + bs4 + JSON-LD)
+       │              └─► Firecrawl Fallback (for 403/JS sites) / URL-Slug Fallback
        ▼
  Groq LLM — Claim Extraction (Primary claim, Sub-claims, Entities)
        │
        ▼
  Groq LLM — Search Query Generation (3-5 targeted queries)
        │
-       ├─────────────────────────┐
-       ▼                         ▼
-   NewsAPI Search         Google News (SerpAPI or RSS)
-       │                         │
-       └─────────────────────────┤
-                                 ▼
-                     Source Normalization & Wire Deduplication
-                                 ▼
-                      FastEmbed (384-dim Dense Vectors)
-                                  ▼
-                      In-Memory Semantic Vector Index
-                                  ▼
-                      Semantic Evidence Retrieval (Top-K)
-                                 ▼
-                     Groq LLM — Stance & Nuance Analysis (SUPPORT / CONTRADICT / NEUTRAL)
-                                 ▼
-                     Groq LLM — Final Verdict & Transparent Synthesis
-                                 │
-                                 ▼
-                     REAL / FALSE / MISLEADING / UNVERIFIED
-                                 │
-                                 ▼
-                     Interactive Single-Page UI
+       ├──────────────────────┬───────────────────────┬────────────────────────┐
+       ▼                      ▼                       ▼                        ▼
+  NewsAPI Search     Google News (RSS/SerpAPI)   Online Web Scraper    Indian Express RSS
+                                                (Firecrawl/DDG/Bing)
+       │                      │                       │                        │
+       └──────────────────────┴───────────────────────┴────────────────────────┘
+                                              ▼
+                       Source Normalization & Wire Deduplication
+                                              ▼
+                       Online Content Scraping Enrichment (Top Candidates)
+                                              ▼
+                       FastEmbed (384-dim Vectors) & Semantic Retrieval (Top-K)
+                                              ▼
+                       Groq LLM — Stance & Nuance Analysis (SUPPORT / CONTRADICT / NEUTRAL)
+                                              ▼
+                       Groq LLM — Final Verdict & Transparent Synthesis
+                                              │
+                                              ▼
+                       REAL / FALSE / MISLEADING / UNVERIFIED
+                                              │
+                                              ▼
+                       Neon PostgreSQL (Users & History) + Web UI
 ```
 
 ---
@@ -81,9 +81,11 @@ USER INPUT (URL or Text)
 ## 🚀 Quick Start
 
 ### 1. Prerequisites
-- Python 3.12
-- Free [Groq API Key](https://console.groq.com)
-- Free [NewsAPI Key](https://newsapi.org)
+- Python 3.12+
+- [Neon PostgreSQL](https://neon.tech) (or any PostgreSQL 14+ database)
+- [Groq API Key](https://console.groq.com)
+- [NewsAPI Key](https://newsapi.org)
+- (Optional) [Firecrawl API Key](https://firecrawl.dev) for protected/JS-rendered site scraping and web search
 - (Optional) [SerpAPI Key](https://serpapi.com)
 
 ### 2. Installation
@@ -96,10 +98,12 @@ python -m pip install -r requirements.txt
 ```
 
 ### 3. Environment Configuration
-Create a `.env` file in the project root:
+Copy `.env.example` to `.env` and fill in your values:
 ```env
+DATABASE_URL=postgresql://neondb_owner:password@ep-example-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require
 GROQ_API_KEY=your-groq-api-key
 NEWS_API_KEY=your-news-api-key
+FIRECRAWL_API_KEY=your-firecrawl-api-key-optional
 SERPAPI_KEY=your-serpapi-key-optional
 ```
 
@@ -114,25 +118,30 @@ The Windows launcher is `START_HERE.bat`. On port conflicts, start Uvicorn with 
 Open your browser at:
 - **Interactive UI:** [http://localhost:8000](http://localhost:8000)
 - **Swagger / OpenAPI Documentation:** [http://localhost:8000/docs](http://localhost:8000/docs)
-- **System Health Diagnostics:** [http://localhost:8000/api/v1/health](http://localhost:8000/api/v1/health)
+- **System Health Diagnostics:** [http://localhost:8000/api/v1/health](http://localhost:8000/api/v1/health) (pass `?live=true` to test live Groq, NewsAPI, and Firecrawl connectivity)
 
-## Production deployment
+---
 
-VerifyNews serves the UI and API from the same FastAPI process. Run a single instance with one worker and a writable, persistent SQLite directory.
+## 🛡️ Production Deployment
 
-- Set `PRODUCTION=true` and keep `DEBUG=false`. Configure a stable `JWT_SECRET_KEY` generated with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Rotating that key signs users out.
-- Set `GROQ_API_KEY` for claim and evidence analysis. Configure NewsAPI or SerpAPI keys if you use those providers.
-- Put public deployments behind HTTPS and rate-limit verification and authentication requests at the proxy. The provided start commands also cap concurrent connections.
-- Use `GET /api/v1/health` as the health check. A database failure returns HTTP 503. Provider configuration problems appear as degraded service information.
+VerifyNews serves the UI and API from the same FastAPI process, backed by **Neon PostgreSQL** (`psycopg3` with automatic SSL for `*.neon.tech` and cold-start retry backoff) and per-provider circuit breakers.
+
+- Set `PRODUCTION=true`, `DEBUG=false`, and `TRUST_PROXY_HEADERS=true` (when behind Render/reverse proxy).
+- Set `DATABASE_URL` to your PostgreSQL / Neon connection string. SQLite is not supported.
+- Configure a stable `JWT_SECRET_KEY` generated with `python -c "import secrets; print(secrets.token_urlsafe(48))"`. Rotating that key signs users out.
+- Set `GROQ_API_KEY`, `NEWS_API_KEY` (also accepts `NEWSAPI_KEY` / `News-API`), and optionally `FIRECRAWL_API_KEY` and `SERPAPI_KEY`.
+- Use `GET /api/v1/health` as the health check (`503` if PostgreSQL is unreachable) and `GET /api/v1/health?live=true` for live upstream verification.
 - The default frontend is same-origin. Set `CORS_ORIGINS` to a JSON list of permitted origins if you host a separate frontend.
 
 ### Docker Compose
-
-Set the signing key and provider keys in `.env`, then run `docker compose up --build -d`. Compose binds to loopback for use behind a reverse proxy. It preserves SQLite data in the existing `./database` directory. On Linux, ensure the bind directory and any existing SQLite files are writable by container UID/GID `10001` before starting. Back up the database before changing storage or redeploying.
+Set `DATABASE_URL`, `JWT_SECRET_KEY`, and provider keys in `.env`, then run:
+```bash
+docker compose up --build -d
+```
+Compose binds to `127.0.0.1:8000` for use behind a reverse proxy.
 
 ### Render
-
-Use `render.yaml` for the build command, Uvicorn start command, and health check. For an existing manually configured service, use the same commands and set the environment values in the Render dashboard before deploying. To retain accounts and history across deploys, attach a persistent disk on a compatible plan, set `DATABASE_DIR` to its mount path, and restore any existing SQLite backup there before switching over. See [Render persistent disks](https://render.com/docs/disks).
+Use `render.yaml` for the build command, Uvicorn start command, proxy header configuration, and `/api/v1/health` check. Set `DATABASE_URL`, `GROQ_API_KEY`, `NEWS_API_KEY`, and `FIRECRAWL_API_KEY` in the Render Environment tab.
 
 ---
 
@@ -149,7 +158,7 @@ Verify a news URL or text claim.
 }
 ```
 
-**Response (200 OK):**
+**Response (`200 OK`):**
 ```json
 {
   "verdict": "REAL",
@@ -188,11 +197,15 @@ Verify a news URL or text claim.
   "pipeline_stages": [
     { "stage": "article_extraction", "status": "COMPLETED", "duration_ms": 350 },
     { "stage": "claim_extraction", "status": "COMPLETED", "duration_ms": 480 },
+    { "stage": "query_generation", "status": "COMPLETED", "duration_ms": 210 },
     { "stage": "multi_source_search", "status": "COMPLETED", "duration_ms": 1100 },
+    { "stage": "normalization_and_deduplication", "status": "COMPLETED", "duration_ms": 15 },
+    { "stage": "online_content_scraping", "status": "COMPLETED", "duration_ms": 820 },
     { "stage": "semantic_vector_retrieval", "status": "COMPLETED", "duration_ms": 120 },
+    { "stage": "evidence_stance_analysis", "status": "COMPLETED", "duration_ms": 410 },
     { "stage": "verdict_synthesis", "status": "COMPLETED", "duration_ms": 650 }
   ],
-  "processing_time_ms": 2700
+  "processing_time_ms": 4155
 }
 ```
 
