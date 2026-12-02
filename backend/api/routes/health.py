@@ -34,8 +34,9 @@ router = APIRouter(prefix="/api/v1", tags=["Health"])
 logger = logging.getLogger(__name__)
 
 
-@router.get(
+@router.api_route(
     "/health",
+    methods=["GET", "HEAD"],
     response_model=HealthResponse,
     summary="System Health and Diagnostics",
     description=(

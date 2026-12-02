@@ -146,23 +146,23 @@ if os.path.isdir(FRONTEND_DIR):
             return FileResponse(page_path, headers={"Cache-Control": "no-cache"})
         return {"message": f"{settings.APP_NAME} API is running. Visit /docs for Swagger UI."}
 
-    @app.get("/", include_in_schema=False)
+    @app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
     async def serve_index():
         return _serve_frontend_page("index.html")
 
-    @app.get("/app", include_in_schema=False)
+    @app.api_route("/app", methods=["GET", "HEAD"], include_in_schema=False)
     async def serve_app():
         return _serve_frontend_page("app.html")
 
-    @app.get("/history", include_in_schema=False)
+    @app.api_route("/history", methods=["GET", "HEAD"], include_in_schema=False)
     async def serve_history():
         return _serve_frontend_page("history.html")
 
-    @app.get("/signin", include_in_schema=False)
+    @app.api_route("/signin", methods=["GET", "HEAD"], include_in_schema=False)
     async def serve_signin():
         return _serve_frontend_page("signin.html")
 
-    @app.get("/signup", include_in_schema=False)
+    @app.api_route("/signup", methods=["GET", "HEAD"], include_in_schema=False)
     async def serve_signup():
         return _serve_frontend_page("signup.html")
 

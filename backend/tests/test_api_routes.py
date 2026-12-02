@@ -56,6 +56,12 @@ def test_health_endpoint():
     assert "vector_search_engine" in data["dependencies"]
 
 
+def test_head_requests_for_uptime_monitors():
+    """Verify HEAD / and HEAD /api/v1/health return 200 OK for UptimeRobot and Render probes."""
+    assert client.head("/").status_code == 200
+    assert client.head("/api/v1/health").status_code == 200
+
+
 def test_verify_validation_both_url_and_text():
     """Verify that providing both URL and text fails with 422 Unprocessable Entity"""
     payload = {
