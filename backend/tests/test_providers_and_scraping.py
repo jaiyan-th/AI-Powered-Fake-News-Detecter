@@ -294,3 +294,53 @@ def test_postgres_database_url_normalization_rejects_sqlite():
     )
     with pytest.raises(ValueError, match="SQLite is not supported"):
         normalize_database_url("sqlite:///news.db")
+
+
+@pytest.mark.anyio
+async def test_pipeline_falls_back_to_url_slug_on_publisher_403():
+    from backend.core.exceptions import ArticleExtractionError
+    from backend.services.verdict_generator import VerdictGenerator
+
+    mock_extractor = MagicMock()
+    mock_extractor.extract.side_effect = ArticleExtractionError(
+        "The article could not be opened.", details={"http_status": 403}
+    )
+    mock_claim_extractor = MagicMock()
+    claim = ClaimInfo(primary_claim="Rajya Sabha debates delimitation bill and women's reservation bill")
+    setattr(claim, "_cached_queries", ["delimitation bill rajya sabha"])
+    mock_claim_extractor.extract_claims.return_value = claim
+
+    mock_newsapi = MagicMock()
+    mock_newsapi.search = AsyncMock(return_value=[])
+    mock_serpapi = MagicMock()
+    mock_serpapi.search_google_news = AsyncMock(return_value=[])
+    mock_web_scraper = WebScraperService(article_extractor=mock_extractor)
+    mock_web_scraper.search_web = AsyncMock(return_value=[])
+
+    mock_vector = MagicMock()
+    mock_vector.search.return_value = []
+    mock_analyzer = MagicMock()
+    mock_analyzer.analyze_evidence_sources.return_value = []
+
+    pipeline = VerificationPipeline(
+        article_extractor=mock_extractor,
+        claim_extractor=mock_claim_extractor,
+        query_generator=MagicMock(),
+        newsapi_service=mock_newsapi,
+        serpapi_service=mock_serpapi,
+        source_normalizer=SourceNormalizer(SourceCredibilityService()),
+        vector_service=mock_vector,
+        evidence_analyzer=mock_analyzer,
+        verdict_generator=VerdictGenerator(MagicMock()),
+        web_scraper_service=mock_web_scraper,
+    )
+
+    ndtv_url = (
+        "https://www.ndtv.com/india-news/"
+        "delimitation-bill-live-updates-rajya-sabha-debate-voting-parliament-session-12405003"
+    )
+    response = await pipeline.verify(VerificationRequest(url=ndtv_url))
+    stage = next(s for s in response.pipeline_stages if s.stage == "article_extraction")
+    assert stage.status == "DEGRADED"
+    assert stage.details["fallback"] == "url_slug"
+    assert any("HTTP 403" in lim for lim in response.limitations)

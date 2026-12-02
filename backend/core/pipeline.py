@@ -5,15 +5,18 @@ Normalization & Deduplication -> Vector Embedding & Semantic Retrieval -> Stance
 """
 
 import asyncio
+import logging
+import re
 import time
 import uuid
-import logging
 from typing import List, Optional
+from urllib.parse import urlsplit
 from starlette.concurrency import run_in_threadpool
 from backend.schemas.verification import (
     VerificationRequest, VerificationResponse, PipelineStage
 )
-from backend.services.article_extractor import ArticleExtractor
+from backend.services.article_extractor import ArticleExtractor, ExtractedArticle
+from backend.core.exceptions import ArticleExtractionError
 from backend.services.claim_extractor import ClaimExtractor
 from backend.services.query_generator import QueryGenerator
 from backend.services.newsapi_service import NewsAPIService
@@ -63,18 +66,55 @@ class VerificationPipeline:
         # STAGE 1: Content Extraction / Ingestion
         t0 = time.perf_counter()
         extracted_article = None
+        extraction_limitation = None
 
         if request.url:
-            extracted_article = await run_in_threadpool(self.article_extractor.extract, request.url)
-            raw_text = extracted_article.content.replace('\u202f', ' ').replace('\xa0', ' ')
-            article_title = extracted_article.title.replace('\u202f', ' ').replace('\xa0', ' ')
-            stage_duration = round((time.perf_counter() - t0) * 1000, 2)
-            pipeline_stages.append(PipelineStage(
-                stage="article_extraction",
-                status="COMPLETED",
-                duration_ms=stage_duration,
-                details={"verification_id": verification_id, "title": article_title, "chars": len(raw_text)}
-            ))
+            try:
+                extracted_article = await run_in_threadpool(self.article_extractor.extract, request.url)
+                raw_text = extracted_article.content.replace('\u202f', ' ').replace('\xa0', ' ')
+                article_title = extracted_article.title.replace('\u202f', ' ').replace('\xa0', ' ')
+                stage_duration = round((time.perf_counter() - t0) * 1000, 2)
+                pipeline_stages.append(PipelineStage(
+                    stage="article_extraction",
+                    status="COMPLETED",
+                    duration_ms=stage_duration,
+                    details={"verification_id": verification_id, "title": article_title, "chars": len(raw_text)}
+                ))
+            except ArticleExtractionError as exc:
+                http_status = exc.details.get("http_status") if exc.details else None
+                parsed_url = urlsplit(request.url)
+                slug_segment = max((seg for seg in parsed_url.path.split("/") if seg), key=len, default="")
+                slug_clean = re.sub(r"\.[a-z0-9]{2,5}$", "", slug_segment, flags=re.IGNORECASE)
+                slug_clean = re.sub(r"[-_]\d+$", "", slug_clean)
+                slug_words = [w for w in re.split(r"[-_]+", slug_clean) if w and any(c.isalpha() for c in w)]
+                if http_status in (401, 403, 429) and len(slug_words) >= 4:
+                    article_title = " ".join(slug_words)
+                    publisher = (parsed_url.hostname or "publisher").removeprefix("www.")
+                    raw_text = f"{article_title}."
+                    extracted_article = ExtractedArticle(
+                        url=request.url,
+                        title=article_title,
+                        content=raw_text,
+                        publisher=publisher,
+                    )
+                    extraction_limitation = (
+                        f"Direct access to {publisher} was blocked by the publisher (HTTP {http_status}); "
+                        "verification was performed using the article URL topic and public news search."
+                    )
+                    stage_duration = round((time.perf_counter() - t0) * 1000, 2)
+                    pipeline_stages.append(PipelineStage(
+                        stage="article_extraction",
+                        status="DEGRADED",
+                        duration_ms=stage_duration,
+                        details={
+                            "verification_id": verification_id,
+                            "title": article_title,
+                            "fallback": "url_slug",
+                            "http_status": http_status,
+                        },
+                    ))
+                else:
+                    raise
         else:
             raw_text = request.text.replace('\u202f', ' ').replace('\xa0', ' ')
             article_title = raw_text.split("\n")[0][:120]
@@ -216,6 +256,8 @@ class VerificationPipeline:
         ))
 
         verdict_response.pipeline_stages = pipeline_stages
+        if extraction_limitation:
+            verdict_response.limitations.append(extraction_limitation)
         if failed_providers:
             verdict_response.limitations.append(
                 f"Search failed for {', '.join(failed_providers)} during this verification."

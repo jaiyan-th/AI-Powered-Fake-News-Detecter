@@ -18,7 +18,7 @@ from backend.core.exceptions import ArticleExtractionError
 
 logger = logging.getLogger("news_verification.article_extractor")
 article_url = TypeAdapter(HttpUrl)
-MAX_ARTICLE_BYTES = 2 * 1024 * 1024
+MAX_ARTICLE_BYTES = 5 * 1024 * 1024
 MAX_REDIRECTS = 4
 
 
@@ -136,9 +136,14 @@ class ArticleExtractor:
                     "GET", path,
                     headers={
                         "Host": parsed.netloc,
-                        "Accept": "text/html,application/xhtml+xml",
+                        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
                         "Accept-Encoding": "gzip, deflate, identity",
                         "Accept-Language": "en-US,en;q=0.9",
+                        "Upgrade-Insecure-Requests": "1",
+                        "Sec-Fetch-Dest": "document",
+                        "Sec-Fetch-Mode": "navigate",
+                        "Sec-Fetch-Site": "none",
+                        "Sec-Fetch-User": "?1",
                         "User-Agent": (
                             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
                             "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
@@ -152,16 +157,19 @@ class ArticleExtractor:
                         url = urljoin(parsed.geturl(), location)
                         continue
                     if not 200 <= response.status < 300:
+                        if response.status in (401, 403, 429):
+                            raise ArticleExtractionError(
+                                "The article could not be opened. Try pasting the claim text instead.",
+                                details={"http_status": response.status},
+                            )
                         break
                     content_type = response.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
                     encoding = response.headers.get("Content-Encoding", "identity").strip().lower()
                     if content_type not in ("text/html", "application/xhtml+xml"):
                         break
-                    raw_data = response.read(MAX_ARTICLE_BYTES + 1, decode_content=False)
-                    if len(raw_data) > MAX_ARTICLE_BYTES:
-                        break
+                    raw_data = response.read(MAX_ARTICLE_BYTES, decode_content=False)
                     data = _decode_body(raw_data, encoding)
-                    if data is not None and len(data) <= MAX_ARTICLE_BYTES:
+                    if data is not None:
                         return parsed.geturl(), data
                     break
                 finally:
