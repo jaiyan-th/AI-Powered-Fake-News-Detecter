@@ -1,9 +1,13 @@
 """Fetch a public article and extract its readable text."""
 
+import gzip
 import ipaddress
+import json
 import logging
 import socket
+import zlib
 from dataclasses import dataclass
+from typing import Any, Optional
 from urllib.parse import urljoin, urlsplit
 
 import urllib3
@@ -26,6 +30,66 @@ class ExtractedArticle:
     publisher: str
     published_date: str | None = None
     author: str | None = None
+
+
+def _decode_body(data: bytes, encoding: str) -> Optional[bytes]:
+    """Decode identity, gzip, or deflate payloads within MAX_ARTICLE_BYTES."""
+    if encoding in ("", "identity"):
+        return data
+    try:
+        if encoding == "gzip":
+            decompressed = gzip.decompress(data)
+        elif encoding == "deflate":
+            try:
+                decompressed = zlib.decompress(data)
+            except zlib.error:
+                decompressed = zlib.decompress(data, -zlib.MAX_WBITS)
+        else:
+            return None
+        return decompressed[: MAX_ARTICLE_BYTES + 1]
+    except Exception:
+        return None
+
+
+def _extract_json_ld(soup: BeautifulSoup) -> dict[str, Any]:
+    """Extract article metadata and articleBody from JSON-LD scripts if present."""
+    for script in soup.find_all("script", attrs={"type": "application/ld+json"}):
+        raw = script.string or script.get_text()
+        if not raw or not raw.strip():
+            continue
+        try:
+            payload = json.loads(raw)
+        except Exception:
+            continue
+
+        nodes = payload if isinstance(payload, list) else [payload]
+        expanded: list[dict[str, Any]] = []
+        for node in nodes:
+            if isinstance(node, dict):
+                expanded.append(node)
+                graph = node.get("@graph")
+                if isinstance(graph, list):
+                    expanded.extend(item for item in graph if isinstance(item, dict))
+
+        for item in expanded:
+            body = item.get("articleBody")
+            if isinstance(body, str) and len(body.strip()) >= 80:
+                author_val = item.get("author")
+                author_name = None
+                if isinstance(author_val, dict):
+                    author_name = author_val.get("name")
+                elif isinstance(author_val, list) and author_val:
+                    first = author_val[0]
+                    author_name = first.get("name") if isinstance(first, dict) else str(first)
+                elif isinstance(author_val, str):
+                    author_name = author_val
+                return {
+                    "title": (item.get("headline") or item.get("name") or "").strip(),
+                    "content": body.strip(),
+                    "published_date": item.get("datePublished"),
+                    "author": author_name.strip() if isinstance(author_name, str) and author_name.strip() else None,
+                }
+    return {}
 
 
 class ArticleExtractor:
@@ -73,8 +137,12 @@ class ArticleExtractor:
                     headers={
                         "Host": parsed.netloc,
                         "Accept": "text/html,application/xhtml+xml",
-                        "Accept-Encoding": "identity",
-                        "User-Agent": "Mozilla/5.0 (compatible; VerifyNews/2.0)"
+                        "Accept-Encoding": "gzip, deflate, identity",
+                        "Accept-Language": "en-US,en;q=0.9",
+                        "User-Agent": (
+                            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                            "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+                        ),
                     },
                     redirect=False, retries=False, preload_content=False
                 )
@@ -87,10 +155,13 @@ class ArticleExtractor:
                         break
                     content_type = response.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
                     encoding = response.headers.get("Content-Encoding", "identity").strip().lower()
-                    if content_type not in ("text/html", "application/xhtml+xml") or encoding not in ("", "identity"):
+                    if content_type not in ("text/html", "application/xhtml+xml"):
                         break
-                    data = response.read(MAX_ARTICLE_BYTES + 1, decode_content=False)
-                    if len(data) <= MAX_ARTICLE_BYTES:
+                    raw_data = response.read(MAX_ARTICLE_BYTES + 1, decode_content=False)
+                    if len(raw_data) > MAX_ARTICLE_BYTES:
+                        break
+                    data = _decode_body(raw_data, encoding)
+                    if data is not None and len(data) <= MAX_ARTICLE_BYTES:
                         return parsed.geturl(), data
                     break
                 finally:
@@ -108,6 +179,8 @@ class ArticleExtractor:
 
         publisher = urlsplit(final_url).hostname.removeprefix("www.")
         soup = BeautifulSoup(data, "html.parser")
+
+        # 1. Try newspaper3k parser
         try:
             from newspaper import Article, Config
             config = Config()
@@ -122,15 +195,33 @@ class ArticleExtractor:
                     author=", ".join(article.authors) or None
                 )
         except Exception as exc:
-            logger.info("Newspaper parser failed (%s). Trying paragraph extraction.", type(exc).__name__)
+            logger.info("Newspaper parser failed (%s). Trying structured/paragraph extraction.", type(exc).__name__)
 
-        for tag in soup(["script", "style", "nav", "header", "footer", "aside", "form"]):
+        # 2. Try JSON-LD structured articleBody (common on modern SSR/React news sites)
+        ld_data = _extract_json_ld(soup)
+        if ld_data.get("content") and len(ld_data["content"]) >= self.min_length:
+            ld_title = ld_data.get("title") or (soup.title.get_text(strip=True) if soup.title else "")
+            if ld_title:
+                return ExtractedArticle(
+                    final_url,
+                    ld_title,
+                    ld_data["content"],
+                    publisher,
+                    published_date=ld_data.get("published_date"),
+                    author=ld_data.get("author"),
+                )
+
+        # 3. Clean HTML and extract <article>/<main>/<p> paragraphs
+        for tag in soup(["script", "style", "nav", "header", "footer", "aside", "form", "noscript"]):
             tag.decompose()
         title_meta = soup.find("meta", property="og:title")
         title = (title_meta.get("content", "") if title_meta else "").strip()
         if not title and soup.title:
             title = soup.title.get_text(strip=True)
-        paragraphs = [p.get_text(" ", strip=True) for p in soup.find_all("p")]
+        container = soup.find("article") or soup.find("main") or soup
+        paragraphs = [p.get_text(" ", strip=True) for p in container.find_all("p")]
+        if sum(len(p) for p in paragraphs if len(p) > 30) < self.min_length and container is not soup:
+            paragraphs = [p.get_text(" ", strip=True) for p in soup.find_all("p")]
         content = "\n\n".join(p for p in paragraphs if len(p) > 30)
         date_meta = soup.find("meta", property="article:published_time") or soup.find("meta", attrs={"name": "pubdate"})
         if title and len(content) >= self.min_length:

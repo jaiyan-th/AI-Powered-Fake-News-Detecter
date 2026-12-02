@@ -17,6 +17,7 @@ from backend.services.claim_extractor import ClaimExtractor
 from backend.services.query_generator import QueryGenerator
 from backend.services.newsapi_service import NewsAPIService
 from backend.services.serpapi_service import SerpAPIService
+from backend.services.web_scraper_service import WebScraperService
 from backend.services.source_credibility import SourceCredibilityService
 from backend.services.source_normalizer import SourceNormalizer
 from backend.services.embedding_service import EmbeddingService
@@ -76,6 +77,11 @@ def get_serpapi_service() -> SerpAPIService:
 
 
 @lru_cache()
+def get_web_scraper_service() -> WebScraperService:
+    return WebScraperService(get_article_extractor())
+
+
+@lru_cache()
 def get_embedding_service() -> EmbeddingService:
     return EmbeddingService()
 
@@ -113,6 +119,7 @@ def get_verification_pipeline() -> VerificationPipeline:
         query_generator=get_query_generator(),
         newsapi_service=get_newsapi_service(),
         serpapi_service=get_serpapi_service(),
+        web_scraper_service=get_web_scraper_service(),
         source_normalizer=get_source_normalizer(),
         vector_service=get_vector_service(),
         evidence_analyzer=get_evidence_analyzer(),

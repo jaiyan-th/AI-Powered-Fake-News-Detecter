@@ -42,12 +42,21 @@ class Settings(BaseSettings):
     # Groq LLM Configuration
     GROQ_MODEL: str = Field(default="openai/gpt-oss-120b", description="Primary Groq model for speed and accuracy")
     GROQ_REASONING_MODEL: str = Field(default="openai/gpt-oss-20b", description="Secondary Groq model")
+    GROQ_FALLBACK_MODELS: list[str] = Field(
+        default_factory=lambda: ["openai/gpt-oss-20b", "llama-3.3-70b-versatile", "llama-3.1-8b-instant"],
+        description="Ordered fallback Groq models when primary model fails or is rate-limited"
+    )
     GROQ_TIMEOUT_SECONDS: int = 25
     GROQ_MAX_RETRIES: int = 3
 
-    # Search & Retrieval Limits
+    # Search, Web Scraping & Retrieval Limits
     NEWS_API_LIMIT: int = 15
     SERPAPI_LIMIT: int = 15
+    WEB_SCRAPING_ENABLED: bool = True
+    WEB_SEARCH_LIMIT: int = 10
+    SCRAPE_ENRICH_MAX_URLS: int = 8
+    SCRAPE_TIMEOUT_SECONDS: int = 5
+    SCRAPE_MAX_CONCURRENCY: int = 5
     REQUEST_TIMEOUT_SECONDS: int = 6
     TOP_K_EVIDENCE: int = 6
     EVIDENCE_FRESHNESS_DAYS: int = 60  # Prioritize within this window for breaking news

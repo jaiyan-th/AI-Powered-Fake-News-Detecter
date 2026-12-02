@@ -8,7 +8,7 @@ import asyncio
 import time
 import uuid
 import logging
-from typing import List
+from typing import List, Optional
 from starlette.concurrency import run_in_threadpool
 from backend.schemas.verification import (
     VerificationRequest, VerificationResponse, PipelineStage
@@ -18,6 +18,7 @@ from backend.services.claim_extractor import ClaimExtractor
 from backend.services.query_generator import QueryGenerator
 from backend.services.newsapi_service import NewsAPIService
 from backend.services.serpapi_service import SerpAPIService
+from backend.services.web_scraper_service import WebScraperService
 from backend.services.source_normalizer import SourceNormalizer
 from backend.services.vector_service import VectorSearchService
 from backend.services.evidence_analyzer import EvidenceAnalyzer
@@ -38,13 +39,15 @@ class VerificationPipeline:
         source_normalizer: SourceNormalizer,
         vector_service: VectorSearchService,
         evidence_analyzer: EvidenceAnalyzer,
-        verdict_generator: VerdictGenerator
+        verdict_generator: VerdictGenerator,
+        web_scraper_service: Optional[WebScraperService] = None,
     ):
         self.article_extractor = article_extractor
         self.claim_extractor = claim_extractor
         self.query_generator = query_generator
         self.newsapi_service = newsapi_service
         self.serpapi_service = serpapi_service
+        self.web_scraper_service = web_scraper_service or WebScraperService(article_extractor)
         self.source_normalizer = source_normalizer
         self.vector_service = vector_service
         self.evidence_analyzer = evidence_analyzer
@@ -108,23 +111,28 @@ class VerificationPipeline:
             details={"generated_queries": search_queries}
         ))
 
-        # STAGE 4: Multi-Provider Concurrent Search (Google News + NewsAPI)
+        # STAGE 4: Multi-Provider Concurrent Search (NewsAPI + Google News + Online Web Scraper)
         t0 = time.perf_counter()
         raw_articles = []
         failed_providers = []
 
-        newsapi_res, serpapi_res = await asyncio.gather(
+        newsapi_res, serpapi_res, web_res = await asyncio.gather(
             self.newsapi_service.search(search_queries),
             self.serpapi_service.search_google_news(search_queries),
+            self.web_scraper_service.search_web(search_queries),
             return_exceptions=True
         )
 
-        for provider, result in (("NewsAPI", newsapi_res), ("Google News", serpapi_res)):
+        for provider, result in (
+            ("NewsAPI", newsapi_res),
+            ("Google News", serpapi_res),
+            ("Online Web Scraper", web_res),
+        ):
             if isinstance(result, list):
                 raw_articles.extend(result)
             else:
                 failed_providers.append(provider)
-                logger.warning("%s search failed (%s)", provider, type(result).__name__)
+                logger.warning("%s search failed (%s: %s)", provider, type(result).__name__, result)
 
         stage_duration = round((time.perf_counter() - t0) * 1000, 2)
         pipeline_stages.append(PipelineStage(
@@ -146,6 +154,18 @@ class VerificationPipeline:
             status="COMPLETED",
             duration_ms=stage_duration,
             details={"unique_articles": len(normalized_articles)}
+        ))
+
+        # STAGE 5B: Online Content Scraping Enrichment
+        t0 = time.perf_counter()
+        normalized_articles = await self.web_scraper_service.enrich_articles(normalized_articles)
+        enriched_count = sum(1 for art in normalized_articles if art.get("scraped_online"))
+        stage_duration = round((time.perf_counter() - t0) * 1000, 2)
+        pipeline_stages.append(PipelineStage(
+            stage="online_content_scraping",
+            status="COMPLETED" if settings.WEB_SCRAPING_ENABLED else "SKIPPED",
+            duration_ms=stage_duration,
+            details={"enriched_articles": enriched_count}
         ))
 
         # STAGE 6: Semantic Vector Indexing & Retrieval
