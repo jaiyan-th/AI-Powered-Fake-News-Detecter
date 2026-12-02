@@ -17,6 +17,8 @@ from starlette.concurrency import run_in_threadpool
 
 from backend.core.config import settings
 from backend.services.article_extractor import ArticleExtractor
+from backend.services.firecrawl_service import FirecrawlService
+from backend.services.rss_feed_service import RssFeedService
 
 logger = logging.getLogger("news_verification.web_scraper")
 
@@ -30,10 +32,18 @@ _BROWSER_HEADERS = {
 
 
 class WebScraperService:
-    def __init__(self, article_extractor: Optional[ArticleExtractor] = None):
+    def __init__(
+        self,
+        article_extractor: Optional[ArticleExtractor] = None,
+        firecrawl_service: Optional[FirecrawlService] = None,
+        rss_feed_service: Optional[RssFeedService] = None,
+    ):
+        self.firecrawl_service = firecrawl_service or FirecrawlService()
+        self.rss_feed_service = rss_feed_service or RssFeedService()
         self.article_extractor = article_extractor or ArticleExtractor(
             timeout=settings.SCRAPE_TIMEOUT_SECONDS,
             min_length=120,
+            firecrawl_service=self.firecrawl_service,
         )
         self.ddg_html_url = "https://html.duckduckgo.com/html/"
         self.bing_news_rss_url = "https://www.bing.com/news/search"
@@ -181,6 +191,10 @@ class WebScraperService:
             for q in clean_queries:
                 tasks.append(self._fetch_ddg(client, q))
                 tasks.append(self._fetch_bing_news(client, q))
+            if self.rss_feed_service.is_configured():
+                tasks.append(self.rss_feed_service.search(clean_queries))
+            if self.firecrawl_service.is_configured():
+                tasks.append(self.firecrawl_service.search(clean_queries))
             batches = await asyncio.gather(*tasks, return_exceptions=True)
 
         results: List[Dict[str, Any]] = []

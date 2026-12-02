@@ -93,9 +93,10 @@ def _extract_json_ld(soup: BeautifulSoup) -> dict[str, Any]:
 
 
 class ArticleExtractor:
-    def __init__(self, timeout: int = 12, min_length: int = 100):
+    def __init__(self, timeout: int = 12, min_length: int = 100, firecrawl_service=None):
         self.timeout = timeout
         self.min_length = min_length
+        self.firecrawl_service = firecrawl_service
 
     def _public_destination(self, url: str):
         try:
@@ -178,11 +179,37 @@ class ArticleExtractor:
                 pool.close()
         raise ArticleExtractionError("The article could not be opened. Try pasting the claim text instead.")
 
+    def _try_firecrawl(self, clean_url: str) -> Optional[ExtractedArticle]:
+        if not self.firecrawl_service or not self.firecrawl_service.is_configured():
+            return None
+        # Validate SSRF safety before delegating to Firecrawl
+        self._public_destination(clean_url)
+        scraped = self.firecrawl_service.scrape_url(clean_url)
+        if not scraped:
+            return None
+        return ExtractedArticle(
+            url=scraped["url"],
+            title=scraped["title"],
+            content=scraped["content"],
+            publisher=scraped["publisher"],
+            published_date=scraped.get("published_date"),
+            author=scraped.get("author"),
+        )
+
     def extract(self, url: str) -> ExtractedArticle:
+        clean_url = url.strip()
         try:
-            final_url, data = self._download(url.strip())
+            final_url, data = self._download(clean_url)
+        except ArticleExtractionError as exc:
+            fc_article = self._try_firecrawl(clean_url) if exc.details.get("http_status") else None
+            if fc_article is not None:
+                return fc_article
+            raise
         except (OSError, urllib3.exceptions.HTTPError) as exc:
             logger.info("Article download failed (%s)", type(exc).__name__)
+            fc_article = self._try_firecrawl(clean_url)
+            if fc_article is not None:
+                return fc_article
             raise ArticleExtractionError("The article could not be reached. Try pasting the claim text instead.") from exc
 
         publisher = urlsplit(final_url).hostname.removeprefix("www.")
@@ -234,4 +261,7 @@ class ArticleExtractor:
         date_meta = soup.find("meta", property="article:published_time") or soup.find("meta", attrs={"name": "pubdate"})
         if title and len(content) >= self.min_length:
             return ExtractedArticle(final_url, title, content, publisher, date_meta.get("content") if date_meta else None)
+        fc_article = self._try_firecrawl(clean_url)
+        if fc_article is not None:
+            return fc_article
         raise ArticleExtractionError("Readable article text could not be extracted. Try pasting the claim text instead.")

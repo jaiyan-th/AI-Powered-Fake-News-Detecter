@@ -344,3 +344,104 @@ async def test_pipeline_falls_back_to_url_slug_on_publisher_403():
     assert stage.status == "DEGRADED"
     assert stage.details["fallback"] == "url_slug"
     assert any("HTTP 403" in lim for lim in response.limitations)
+
+
+def test_article_extractor_falls_back_to_firecrawl_on_403(monkeypatch):
+    import socket
+    from backend.core.exceptions import ArticleExtractionError
+    from backend.services.firecrawl_service import FirecrawlService
+
+    mock_fc = MagicMock(spec=FirecrawlService)
+    mock_fc.is_configured.return_value = True
+    mock_fc.scrape_url.return_value = {
+        "url": "https://www.ndtv.com/india-news/parliament-debate-123",
+        "title": "Parliament Debates Delimitation Bill",
+        "content": (
+            "Members of Parliament debated the delimitation and reservation bill in the Rajya Sabha "
+            "during a marathon session on Tuesday afternoon with multiple party leaders speaking."
+        ),
+        "publisher": "ndtv.com",
+        "published_date": "2026-12-01T12:00:00Z",
+        "author": "NDTV Staff",
+    }
+
+    monkeypatch.setattr(
+        socket,
+        "getaddrinfo",
+        lambda host, port, **kw: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.215.14", port))],
+    )
+    extractor = ArticleExtractor(firecrawl_service=mock_fc)
+    monkeypatch.setattr(
+        extractor,
+        "_download",
+        MagicMock(side_effect=ArticleExtractionError("Blocked", details={"http_status": 403})),
+    )
+
+    article = extractor.extract("https://www.ndtv.com/india-news/parliament-debate-123")
+    assert article.title == "Parliament Debates Delimitation Bill"
+    assert article.publisher == "ndtv.com"
+    assert "Rajya Sabha" in article.content
+    mock_fc.scrape_url.assert_called_once()
+
+
+@pytest.mark.anyio
+async def test_firecrawl_search_and_indian_express_rss(monkeypatch):
+    from backend.services.firecrawl_service import FirecrawlService
+    from backend.services.rss_feed_service import RssFeedService
+
+    fc = FirecrawlService(api_key="fc-test-key")
+
+    async def fake_post(self, url, **kwargs):
+        req = httpx.Request("POST", url)
+        return httpx.Response(
+            200,
+            request=req,
+            json={
+                "success": True,
+                "data": [
+                    {
+                        "url": "https://indianexpress.com/article/india/solar-grid-999/",
+                        "title": "India expands solar grid capacity",
+                        "description": "Grid capacity expansion announced.",
+                        "markdown": "# India expands solar grid capacity\n\n" + ("Solar capacity grew rapidly. " * 6),
+                        "metadata": {"author": "IE Desk"},
+                    }
+                ],
+            },
+        )
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", fake_post)
+    fc_results = await fc.search(["solar grid capacity"])
+    assert len(fc_results) == 1
+    assert fc_results[0]["search_provider"] == "firecrawl"
+    assert fc_results[0]["scraped_online"] is True
+
+    rss_xml = b"""<?xml version="1.0" encoding="UTF-8"?>
+    <rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/">
+      <channel>
+        <item>
+          <title>Parliament passes key AI governance framework</title>
+          <link>https://indianexpress.com/article/technology/ai-governance-framework-123/</link>
+          <description>&lt;p&gt;Lawmakers approved the national artificial intelligence governance framework.&lt;/p&gt;</description>
+          <pubDate>Tue, 02 Dec 2026 08:00:00 +0000</pubDate>
+          <dc:creator>Express Tech</dc:creator>
+        </item>
+        <item>
+          <title>Unrelated local cricket match rained out</title>
+          <link>https://indianexpress.com/article/sports/cricket-rain-456/</link>
+          <description>Heavy rain stopped play.</description>
+        </item>
+      </channel>
+    </rss>"""
+
+    async def fake_get(self, url, **kwargs):
+        req = httpx.Request("GET", url)
+        return httpx.Response(200, request=req, content=rss_xml)
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", fake_get)
+    rss = RssFeedService()
+    rss_results = await rss.search(["artificial intelligence governance parliament"])
+    assert len(rss_results) == 1
+    assert rss_results[0]["source_name"] == "The Indian Express"
+    assert rss_results[0]["search_provider"] == "indian_express_rss"
+    assert rss_results[0]["author"] == "Express Tech"

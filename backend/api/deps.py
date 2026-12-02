@@ -17,6 +17,8 @@ from backend.services.claim_extractor import ClaimExtractor
 from backend.services.query_generator import QueryGenerator
 from backend.services.newsapi_service import NewsAPIService
 from backend.services.serpapi_service import SerpAPIService
+from backend.services.firecrawl_service import FirecrawlService
+from backend.services.rss_feed_service import RssFeedService
 from backend.services.web_scraper_service import WebScraperService
 from backend.services.source_credibility import SourceCredibilityService
 from backend.services.source_normalizer import SourceNormalizer
@@ -52,8 +54,18 @@ def get_groq_service() -> GroqService:
 
 
 @lru_cache()
+def get_firecrawl_service() -> FirecrawlService:
+    return FirecrawlService()
+
+
+@lru_cache()
+def get_rss_feed_service() -> RssFeedService:
+    return RssFeedService()
+
+
+@lru_cache()
 def get_article_extractor() -> ArticleExtractor:
-    return ArticleExtractor()
+    return ArticleExtractor(firecrawl_service=get_firecrawl_service())
 
 
 @lru_cache()
@@ -78,7 +90,11 @@ def get_serpapi_service() -> SerpAPIService:
 
 @lru_cache()
 def get_web_scraper_service() -> WebScraperService:
-    return WebScraperService(get_article_extractor())
+    return WebScraperService(
+        article_extractor=get_article_extractor(),
+        firecrawl_service=get_firecrawl_service(),
+        rss_feed_service=get_rss_feed_service(),
+    )
 
 
 @lru_cache()

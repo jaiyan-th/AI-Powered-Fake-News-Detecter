@@ -15,6 +15,8 @@ from backend.db.models import User, VerificationHistory
 from backend.services.groq_service import GroqService
 from backend.services.newsapi_service import NewsAPIService
 from backend.services.serpapi_service import SerpAPIService
+from backend.services.firecrawl_service import FirecrawlService
+from backend.services.rss_feed_service import RssFeedService
 from backend.services.web_scraper_service import WebScraperService
 from backend.services.vector_service import VectorSearchService
 from backend.api.deps import (
@@ -22,6 +24,8 @@ from backend.api.deps import (
     get_groq_service,
     get_newsapi_service,
     get_serpapi_service,
+    get_firecrawl_service,
+    get_rss_feed_service,
     get_web_scraper_service,
     get_vector_service,
 )
@@ -47,12 +51,16 @@ def check_system_health(
     groq_service: GroqService = Depends(get_groq_service),
     newsapi_service: NewsAPIService = Depends(get_newsapi_service),
     serpapi_service: SerpAPIService = Depends(get_serpapi_service),
+    firecrawl_service: FirecrawlService = Depends(get_firecrawl_service),
+    rss_feed_service: RssFeedService = Depends(get_rss_feed_service),
     web_scraper_service: WebScraperService = Depends(get_web_scraper_service),
     vector_service: VectorSearchService = Depends(get_vector_service),
 ) -> HealthResponse:
     groq_ok = groq_service.is_available()
     newsapi_ok = newsapi_service.is_configured()
     serpapi_ok = serpapi_service.is_configured()
+    firecrawl_ok = firecrawl_service.is_configured()
+    rss_ok = rss_feed_service.is_configured()
     web_scraper_ok = web_scraper_service.is_configured()
     vector_ok = vector_service.is_available()
 
@@ -67,9 +75,12 @@ def check_system_health(
 
     groq_live = None
     newsapi_live = None
+    firecrawl_live = None
     if live:
         groq_live = groq_service.check_live_connectivity()
         newsapi_live = asyncio.run(newsapi_service.check_live_connectivity())
+        if firecrawl_ok:
+            firecrawl_live = asyncio.run(firecrawl_service.check_live_connectivity())
         if not groq_live.get("ok"):
             groq_ok = False
         if newsapi_ok and not newsapi_live.get("ok"):
@@ -105,6 +116,15 @@ def check_system_health(
         "web_scraper": {
             "status": "operational" if web_scraper_ok else "disabled",
             "role": "Online web search & full-article content scraping",
+        },
+        "firecrawl": {
+            "status": "operational" if firecrawl_ok else "unconfigured",
+            "role": "Protected/JS-rendered article scraping & web search",
+            **({"live_check": firecrawl_live} if firecrawl_live is not None else {}),
+        },
+        "rss_feeds": {
+            "status": "operational" if rss_ok else "disabled",
+            "role": "Curated Indian Express RSS feeds",
         },
         "vector_search_engine": {
             "status": "operational" if vector_ok else "unavailable",

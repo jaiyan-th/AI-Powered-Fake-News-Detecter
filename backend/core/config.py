@@ -36,6 +36,7 @@ class Settings(BaseSettings):
     GROQ_API_KEY: Optional[str] = Field(default=None, description="Groq API Key for LLM inference")
     NEWS_API_KEY: Optional[str] = Field(default=None, description="NewsAPI Key for real-time news retrieval")
     SERPAPI_KEY: Optional[str] = Field(default=None, description="SerpAPI Key for Google News search")
+    FIRECRAWL_API_KEY: Optional[str] = Field(default=None, description="Firecrawl API Key for web scraping and search")
 
 
     # Embeddings
@@ -56,7 +57,9 @@ class Settings(BaseSettings):
     NEWS_API_LIMIT: int = 15
     SERPAPI_LIMIT: int = 15
     WEB_SCRAPING_ENABLED: bool = True
+    RSS_FEEDS_ENABLED: bool = True
     WEB_SEARCH_LIMIT: int = 10
+    FIRECRAWL_TIMEOUT_SECONDS: int = 15
     SCRAPE_ENRICH_MAX_URLS: int = 8
     SCRAPE_TIMEOUT_SECONDS: int = 5
     SCRAPE_MAX_CONCURRENCY: int = 5
