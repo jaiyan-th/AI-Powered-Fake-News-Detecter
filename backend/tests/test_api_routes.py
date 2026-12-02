@@ -33,9 +33,13 @@ def test_health_returns_503_when_database_schema_is_unavailable(monkeypatch):
 
 def test_production_requires_persistent_signing_secret(monkeypatch):
     monkeypatch.delenv("JWT_SECRET_KEY", raising=False)
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    pg_url = "postgresql://user:pass@localhost:5432/verifynews"
     with pytest.raises(ValidationError, match="explicit JWT_SECRET_KEY"):
-        Settings(_env_file=None, PRODUCTION=True)
-    settings = Settings(_env_file=None, PRODUCTION=True, JWT_SECRET_KEY="test-key-" * 5)
+        Settings(_env_file=None, PRODUCTION=True, DATABASE_URL=pg_url)
+    with pytest.raises(ValidationError, match="PostgreSQL DATABASE_URL"):
+        Settings(_env_file=None, PRODUCTION=True, JWT_SECRET_KEY="test-key-" * 5)
+    settings = Settings(_env_file=None, PRODUCTION=True, DATABASE_URL=pg_url, JWT_SECRET_KEY="test-key-" * 5)
     assert settings.PRODUCTION
 
 

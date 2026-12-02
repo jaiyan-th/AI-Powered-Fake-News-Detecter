@@ -7,6 +7,7 @@ python-dotenv>=1.0.0
 
 # Database & Auth
 sqlalchemy>=2.0.0
+psycopg[binary]>=3.2.0
 passlib[bcrypt]>=1.7.4
 bcrypt>=4.0.0,<5
 pyjwt>=2.8.0

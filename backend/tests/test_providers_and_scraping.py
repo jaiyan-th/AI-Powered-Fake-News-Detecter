@@ -281,3 +281,16 @@ def test_health_live_diagnostics_endpoint(monkeypatch):
     assert data["dependencies"]["groq_llm"]["live_check"]["ok"] is True
     assert data["dependencies"]["news_api"]["live_check"]["ok"] is True
     assert data["dependencies"]["web_scraper"]["status"] == "operational"
+
+
+def test_postgres_database_url_normalization_rejects_sqlite():
+    from backend.db.database import normalize_database_url
+
+    assert normalize_database_url("postgres://u:p@host:5432/db") == "postgresql+psycopg://u:p@host:5432/db"
+    assert normalize_database_url("postgresql://u:p@host:5432/db") == "postgresql+psycopg://u:p@host:5432/db"
+    assert (
+        normalize_database_url("postgresql://u:p@ep-cool-123.us-east-2.aws.neon.tech/neondb")
+        == "postgresql+psycopg://u:p@ep-cool-123.us-east-2.aws.neon.tech/neondb?sslmode=require"
+    )
+    with pytest.raises(ValueError, match="SQLite is not supported"):
+        normalize_database_url("sqlite:///news.db")

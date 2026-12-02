@@ -1,33 +1,55 @@
 """
-Database Engine & Session Management using SQLAlchemy
+Neon PostgreSQL Database Engine & Session Management using SQLAlchemy
 """
 
-from sqlalchemy import URL, create_engine, event
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from sqlalchemy import create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
 from backend.core.config import settings
 
-database_path = settings.DATABASE_DIR / "news_verification.db"
-DATABASE_URL = URL.create("sqlite", database=str(database_path))
 
-engine = create_engine(
-    DATABASE_URL,
-    connect_args={"check_same_thread": False},
-    echo=settings.DEBUG,
-    hide_parameters=True,
-)
+def normalize_database_url(raw_url: str) -> str:
+    """Normalize PostgreSQL connection URLs (including Neon) for SQLAlchemy + psycopg3."""
+    url = (raw_url or "").strip()
+    if not url:
+        raise ValueError("DATABASE_URL is required and must point to a PostgreSQL database.")
+    lowered = url.lower()
+    if lowered.startswith("sqlite"):
+        raise ValueError("SQLite is not supported. Configure a PostgreSQL DATABASE_URL.")
+    if lowered.startswith("postgres://"):
+        url = "postgresql+psycopg://" + url[len("postgres://"):]
+    elif lowered.startswith("postgresql://"):
+        url = "postgresql+psycopg://" + url[len("postgresql://"):]
+    elif not lowered.startswith("postgresql+"):
+        raise ValueError("Unsupported database scheme. Configure a PostgreSQL DATABASE_URL.")
+
+    # Ensure SSL is enabled for Neon serverless PostgreSQL hosts if not explicitly set
+    parsed = urlsplit(url)
+    host = (parsed.hostname or "").lower()
+    if host.endswith(".neon.tech"):
+        query_params = dict(parse_qsl(parsed.query, keep_blank_values=True))
+        if "sslmode" not in query_params:
+            query_params["sslmode"] = "require"
+            url = urlunsplit(parsed._replace(query=urlencode(query_params)))
+    return url
 
 
-@event.listens_for(engine, "connect")
-def _configure_sqlite_connection(dbapi_connection, _connection_record):
-    """Enable WAL mode, foreign key enforcement, and busy timeout on SQLite connections."""
-    cursor = dbapi_connection.cursor()
-    try:
-        cursor.execute("PRAGMA foreign_keys=ON;")
-        cursor.execute("PRAGMA busy_timeout=5000;")
-        cursor.execute("PRAGMA journal_mode=WAL;")
-        cursor.execute("PRAGMA synchronous=NORMAL;")
-    finally:
-        cursor.close()
+def build_engine(raw_url: str):
+    """Create a production-ready SQLAlchemy PostgreSQL engine tuned for Neon serverless."""
+    normalized_url = normalize_database_url(raw_url)
+    return create_engine(
+        normalized_url,
+        pool_pre_ping=True,
+        pool_size=3,
+        max_overflow=5,
+        pool_recycle=300,
+        connect_args={"connect_timeout": 10},
+        echo=settings.DEBUG,
+        hide_parameters=True,
+    )
+
+
+engine = build_engine(settings.DATABASE_URL) if settings.DATABASE_URL else None
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
@@ -36,6 +58,10 @@ Base = declarative_base()
 
 def get_db_session():
     """Dependency generator for FastAPI routes"""
+    if SessionLocal.kw.get("bind") is None and engine is None:
+        raise RuntimeError(
+            "DATABASE_URL is not configured. Set a PostgreSQL connection string in .env or environment variables."
+        )
     db = SessionLocal()
     try:
         yield db
@@ -45,6 +71,10 @@ def get_db_session():
 
 def init_db():
     """Create all database tables on startup"""
+    if SessionLocal.kw.get("bind") is None and engine is None:
+        raise RuntimeError(
+            "DATABASE_URL is not configured. Set a PostgreSQL connection string in .env or environment variables."
+        )
     import backend.db.models  # Ensure models are imported
-    database_path.parent.mkdir(parents=True, exist_ok=True)
-    Base.metadata.create_all(bind=engine)
+    target_engine = SessionLocal.kw.get("bind") or engine
+    Base.metadata.create_all(bind=target_engine)

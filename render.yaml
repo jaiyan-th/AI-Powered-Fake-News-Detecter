@@ -12,5 +12,7 @@ services:
         value: "true"
       - key: JWT_SECRET_KEY
         generateValue: true
+      - key: DATABASE_URL
+        sync: false
       - key: GROQ_API_KEY
         sync: false

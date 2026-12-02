@@ -6,13 +6,11 @@ RUN pip wheel --no-cache-dir --wheel-dir /wheels -r requirements.txt
 FROM python:3.12-slim
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    PRODUCTION=true \
-    DATABASE_DIR=/app/database
+    PRODUCTION=true
 WORKDIR /app
 
 RUN groupadd --gid 10001 verifynews \
-    && useradd --uid 10001 --gid 10001 --create-home verifynews \
-    && install -d -o 10001 -g 10001 -m 0700 /app/database
+    && useradd --uid 10001 --gid 10001 --create-home verifynews
 COPY requirements.txt .
 RUN --mount=type=bind,from=build,source=/wheels,target=/wheels \
     pip install --no-cache-dir --no-index --find-links=/wheels -r requirements.txt

@@ -26,7 +26,10 @@ class Settings(BaseSettings):
     PRODUCTION: bool = False
     PORT: int = 8000
     HOST: str = "0.0.0.0"
-    DATABASE_DIR: Path = PROJECT_ROOT / "database"
+    DATABASE_URL: Optional[str] = Field(
+        default=None,
+        description="PostgreSQL connection URL (e.g. postgresql://user:pass@host:5432/dbname)",
+    )
     CORS_ORIGINS: list[str] = Field(default_factory=list)
 
     # API Keys
@@ -75,6 +78,8 @@ class Settings(BaseSettings):
         if self.PRODUCTION:
             if self.DEBUG:
                 raise ValueError("DEBUG must be disabled in production.")
+            if not self.DATABASE_URL or not self.DATABASE_URL.strip():
+                raise ValueError("Production requires a PostgreSQL DATABASE_URL.")
             if "JWT_SECRET_KEY" not in self.model_fields_set or len(self.JWT_SECRET_KEY.strip().encode()) < 32:
                 raise ValueError("Production requires an explicit JWT_SECRET_KEY of at least 32 bytes.")
             if "*" in self.CORS_ORIGINS:

@@ -46,7 +46,8 @@ async def lifespan(app: FastAPI):
     try:
         yield
     finally:
-        database.engine.dispose()
+        if database.engine is not None:
+            database.engine.dispose()
         logger.info(f"Shutting down {settings.APP_NAME}")
 
 
