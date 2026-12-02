@@ -1,26 +1,29 @@
 """
 Enhanced Semantic Vector Search Service
-Implements sentence-level semantic indexing, FastEmbed dense vector embeddings,
-cosine similarity scoring with credibility-tier weighting, and high-density evidence extraction.
+Implements token-aware passage chunking (250-350 tokens with overlap), FastEmbed dense vectors,
+cosine similarity scoring with credibility-tier weighting, and rich chunk metadata preservation.
 """
 
 import logging
 import re
-from typing import List, Dict, Any
 from datetime import datetime, timezone
+from typing import Any, Dict, List
+
 import numpy as np
+
 from backend.services.embedding_service import EmbeddingService
 
 logger = logging.getLogger("news_verification.vector_service")
 
-# Tier credibility weighting bonuses for evidence ranking
 CREDIBILITY_BOOSTS = {
     "WIRE_AND_PRIMARY_AGENCY": 0.06,
+    "INSTITUTIONAL_OFFICIAL": 0.06,
     "MAJOR_INTERNATIONAL_BROADCASTER": 0.05,
     "NATIONAL_REPUTABLE_BROADCASTER": 0.04,
     "ESTABLISHED_NEWS_ORGANIZATION": 0.03,
     "REGIONAL_ESTABLISHED": 0.02,
     "STANDARD_NEWS": 0.0,
+    "GENERAL_WEB_SOURCE": 0.0,
     "UNKNOWN_OR_UNTIERED": -0.02,
     "USER_GENERATED_OR_SOCIAL": -0.05,
 }
@@ -43,24 +46,56 @@ class VectorSearchService:
         finally:
             self._store.pop(verification_id, None)
 
-    def _split_into_chunks(self, text: str) -> List[str]:
-        """Split article text into clean sentence-level semantic chunks."""
+    def _split_into_chunks(
+        self, text: str, target_words: int = 220, overlap_words: int = 40
+    ) -> List[str]:
+        """
+        Split article text into overlapping token-aware passages (~250-320 tokens)
+        respecting sentence boundaries and FastEmbed's 512-token limit.
+        """
         if not text:
             return []
-        # Split on sentence boundaries
-        raw_sentences = re.split(r'(?<=[.!?])\s+', text.strip())
-        chunks = []
-        for s in raw_sentences:
-            s_clean = s.strip()
-            if len(s_clean) >= 25:  # meaningful sentence
-                chunks.append(s_clean[:300])
-        return chunks[:8]  # top 8 sentences per article to preserve memory and speed
+
+        sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", text.strip()) if len(s.strip()) >= 20]
+        if not sentences:
+            clean = text.strip()
+            return [clean[:1200]] if len(clean) >= 20 else []
+
+        chunks: List[str] = []
+        current_sents: List[str] = []
+        current_words = 0
+
+        for sent in sentences:
+            sent_words = len(sent.split())
+            if current_sents and (current_words + sent_words) > target_words:
+                chunks.append(" ".join(current_sents)[:1400])
+                # Build overlap tail from recent sentences
+                overlap_sents: List[str] = []
+                overlap_count = 0
+                for prev in reversed(current_sents):
+                    pw = len(prev.split())
+                    if overlap_count + pw > overlap_words:
+                        break
+                    overlap_sents.insert(0, prev)
+                    overlap_count += pw
+                current_sents = overlap_sents
+                current_words = overlap_count
+
+            current_sents.append(sent)
+            current_words += sent_words
+            if len(chunks) >= 6:
+                break
+
+        if current_sents and len(chunks) < 6:
+            chunks.append(" ".join(current_sents)[:1400])
+
+        return chunks
 
     def index_evidence(self, verification_id: str, articles: List[Dict[str, Any]], query_text: str = "") -> int:
         """
         Embed and index normalized articles with two-stage re-ranking:
         1. Fast batch headline similarity re-ranking across ALL retrieved articles.
-        2. Sentence-level fine-grained chunk embedding for the top relevant newsrooms.
+        2. Token-aware passage chunk embedding for the top relevant newsrooms.
         """
         if not articles:
             return 0
@@ -69,7 +104,6 @@ class VectorSearchService:
         if verification_id not in self._store:
             self._store[verification_id] = []
 
-        # If query_text is provided, semantically rank ALL articles first by headline relevance
         if query_text and len(articles) > 1:
             q_vec = np.array(self.embedding_service.embed_text(query_text), dtype=np.float32)
             q_norm = np.linalg.norm(q_vec)
@@ -86,37 +120,33 @@ class VectorSearchService:
                 scored_candidates.append((sim + boost, art))
 
             scored_candidates.sort(key=lambda x: x[0], reverse=True)
-            target_articles = [item[1] for item in scored_candidates[:25]]
+            target_articles = [item[1] for item in scored_candidates[:20]]
         else:
-            target_articles = articles[:25]
+            target_articles = articles[:20]
 
-        # Prepare all chunks to embed in a single batch
-        all_texts_to_embed = []
-        chunk_map = []  # tracks which article each chunk belongs to
+        all_texts_to_embed: List[str] = []
+        chunk_map: List[tuple[int, int, str]] = []
 
         for art_idx, art in enumerate(target_articles):
-            title = art.get("title", "").strip()
-            content = art.get("content", "").strip()
-            chunks = [title] + self._split_into_chunks(content)
+            title = (art.get("title") or "").strip()
+            content = (art.get("content") or "").strip()
+            passages = self._split_into_chunks(content)
+            chunks = [title] + passages if title else passages
 
-            for chunk in chunks:
+            for chunk_idx, chunk in enumerate(chunks):
                 all_texts_to_embed.append(chunk)
-                chunk_map.append((art_idx, chunk))
+                chunk_map.append((art_idx, chunk_idx, chunk))
 
-        # Batch embed all chunks
         embeddings = self.embedding_service.embed_batch(all_texts_to_embed)
 
-        # Organize by article
         article_chunks: Dict[int, List[Dict[str, Any]]] = {}
-        for (art_idx, chunk_text), emb in zip(chunk_map, embeddings):
-            if art_idx not in article_chunks:
-                article_chunks[art_idx] = []
-            article_chunks[art_idx].append({
+        for (art_idx, chunk_idx, chunk_text), emb in zip(chunk_map, embeddings):
+            article_chunks.setdefault(art_idx, []).append({
+                "chunk_index": chunk_idx,
                 "text": chunk_text,
-                "vector": emb
+                "vector": emb,
             })
 
-        # Store in verification session
         for art_idx, art in enumerate(target_articles):
             chunks = article_chunks.get(art_idx, [])
             if not chunks:
@@ -131,30 +161,30 @@ class VectorSearchService:
                     "domain": art.get("domain"),
                     "title": art.get("title"),
                     "url": art.get("url"),
+                    "canonical_url": art.get("canonical_url") or art.get("url"),
                     "published_at": art.get("published_at"),
+                    "retrieved_at": art.get("retrieved_at") or now_iso,
                     "indexed_at": now_iso,
+                    "extraction_method": art.get("extraction_method", "search_snippet"),
+                    "extraction_status": art.get("extraction_status", "SNIPPET_ONLY"),
+                    "evidence_quality": art.get("evidence_quality", "SNIPPET_ONLY"),
                     "credibility_tier": art.get("credibility_tier", "STANDARD_NEWS"),
                     "credibility_label": art.get("credibility_label", "Standard News"),
-                    "search_provider": art.get("search_provider", "web")
-                }
+                    "search_provider": art.get("search_provider", "web"),
+                },
             })
 
-        logger.info(f"Indexed {len(articles)} articles ({len(all_texts_to_embed)} sentence chunks) for session '{verification_id}'")
-        return len(articles)
+        logger.info(f"Indexed {len(target_articles)} articles ({len(all_texts_to_embed)} chunks) for '{verification_id}'")
+        return len(target_articles)
 
     def retrieve_relevant_evidence(
         self,
         query_text: str,
         verification_id: str,
-        top_k: int = 6
+        top_k: int = 6,
     ) -> List[Dict[str, Any]]:
-        """
-        Perform high-precision semantic cosine similarity retrieval.
-        Finds the exact most relevant sentence from each article, applies credibility weighting,
-        and returns the top-K highest quality evidence items.
-        """
+        """Perform passage-level cosine similarity retrieval with credibility weighting."""
         stored_articles = self._store.get(verification_id, [])
-
         if not stored_articles:
             logger.warning(f"No indexed evidence found for verification '{verification_id}'")
             return []
@@ -165,14 +195,13 @@ class VectorSearchService:
             return []
 
         scored_articles = []
-
         for item in stored_articles:
             payload = item["payload"]
             tier = payload.get("credibility_tier", "STANDARD_NEWS")
             credibility_boost = CREDIBILITY_BOOSTS.get(tier, 0.0)
 
-            # Find maximum similarity across all sentence chunks in this article
             best_chunk_text = payload.get("title", "")
+            best_chunk_idx = 0
             best_sim = 0.0
 
             for chunk in item["chunks"]:
@@ -183,32 +212,28 @@ class VectorSearchService:
                     if sim > best_sim:
                         best_sim = sim
                         best_chunk_text = chunk["text"]
+                        best_chunk_idx = chunk.get("chunk_index", 0)
 
-            # Combined score: raw semantic similarity + subtle credibility weighting
             weighted_score = max(0.0, min(1.0, best_sim + credibility_boost))
-
             scored_articles.append({
                 **payload,
+                "chunk_index": best_chunk_idx,
                 "evidence_snippet": best_chunk_text,
                 "content_snippet": best_chunk_text,
                 "raw_similarity": round(best_sim, 4),
-                "relevance_score": round(weighted_score, 4)
+                "relevance_score": round(weighted_score, 4),
             })
 
-        # Filter by semantic similarity threshold (>= 0.25)
         filtered = [a for a in scored_articles if a["raw_similarity"] >= 0.25]
-        # Guaranteed fallback: if strict threshold yielded nothing, return top scored candidates
         results = filtered or scored_articles
 
-        # Prioritize established newsrooms (The Hindu, Times of India, BBC, Reuters, NDTV, Indian Express)
         def rank_key(item):
             tier = item.get("credibility_tier", "")
             is_reputable = tier in ("WIRE_AND_PRIMARY_AGENCY", "ESTABLISHED_NEWS_ORGANIZATION", "INSTITUTIONAL_OFFICIAL")
             return (1 if is_reputable else 0, item["relevance_score"])
 
         results.sort(key=rank_key, reverse=True)
-
         results = results[:top_k]
         top_score = results[0]["relevance_score"] if results else "N/A"
-        logger.info(f"Retrieved {len(results)} high-precision evidence items (top score: {top_score})")
+        logger.info(f"Retrieved {len(results)} high-precision evidence passages (top score: {top_score})")
         return results

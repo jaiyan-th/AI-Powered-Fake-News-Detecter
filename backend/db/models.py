@@ -60,3 +60,26 @@ class VerificationHistory(Base):
 
     def __repr__(self):
         return f"<VerificationHistory id={self.id} verdict={self.verdict} user_id={self.user_id}>"
+
+
+class ArticleEvidenceCache(Base):
+    """Persistent Neon PostgreSQL cache for extracted article metadata and permitted excerpts."""
+    __tablename__ = "article_evidence_cache"
+
+    id = Column(Integer, primary_key=True, index=True)
+    canonical_url = Column(String(2048), unique=True, index=True, nullable=False)
+    original_url = Column(String(2048), nullable=False)
+    domain = Column(String(255), index=True, nullable=False)
+    title = Column(Text, nullable=False)
+    author = Column(String(255), nullable=True)
+    published_at = Column(String(128), nullable=True)
+    retrieved_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    excerpt = Column(Text, nullable=False)
+    content_hash = Column(String(64), index=True, nullable=False)
+    extraction_method = Column(String(64), nullable=False, default="html")
+    extraction_status = Column(String(32), nullable=False, default="EXTRACTED")
+    evidence_quality = Column(String(32), nullable=False, default="FULL_TEXT")
+    expires_at = Column(DateTime(timezone=True), index=True, nullable=False)
+
+    def __repr__(self):
+        return f"<ArticleEvidenceCache domain={self.domain} method={self.extraction_method}>"

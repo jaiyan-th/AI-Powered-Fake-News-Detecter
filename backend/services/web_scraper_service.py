@@ -1,14 +1,17 @@
 """
 Online Web Scraping & Discovery Service
-1. Searches the live web (DuckDuckGo HTML + Bing News RSS) with zero API keys required.
-2. Concurrently scrapes and enriches retrieved candidate URLs with full readable article text
-   using the SSRF-hardened ArticleExtractor.
+1. Searches the live web (DuckDuckGo HTML, Bing News RSS, Curated RSS Registry, Firecrawl Search).
+2. Ranks candidate URLs by relevance & credibility, then concurrently enriches top candidates
+   with full readable article text using a shared async HTTPX pool and per-domain concurrency limits.
 """
 
 import asyncio
+import inspect
 import logging
+import re
 import urllib.parse
 import xml.etree.ElementTree as ET
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 import httpx
@@ -28,6 +31,13 @@ _BROWSER_HEADERS = {
         "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
     ),
     "Accept-Language": "en-US,en;q=0.9",
+}
+
+_TIER_WEIGHTS = {
+    "INSTITUTIONAL_OFFICIAL": 0.35,
+    "WIRE_AND_PRIMARY_AGENCY": 0.30,
+    "ESTABLISHED_NEWS_ORGANIZATION": 0.25,
+    "GENERAL_WEB_SOURCE": 0.05,
 }
 
 
@@ -117,7 +127,6 @@ class WebScraperService:
             if not title or not link:
                 continue
 
-            # Bing wraps target URL in ?url=...
             parsed = urllib.parse.urlparse(link)
             qs = urllib.parse.parse_qs(parsed.query)
             if "url" in qs and qs["url"]:
@@ -176,9 +185,7 @@ class WebScraperService:
         return []
 
     async def search_web(self, queries: List[str]) -> List[Dict[str, Any]]:
-        """
-        Perform zero-key online web & news search across top queries concurrently.
-        """
+        """Perform zero-key online web, RSS, and optional Firecrawl search concurrently."""
         if not self.is_configured() or not queries:
             return []
 
@@ -186,7 +193,8 @@ class WebScraperService:
         if not clean_queries:
             return []
 
-        async with httpx.AsyncClient(timeout=self.timeout, follow_redirects=True) as client:
+        limits = httpx.Limits(max_connections=12, max_keepalive_connections=6)
+        async with httpx.AsyncClient(timeout=self.timeout, follow_redirects=True, limits=limits) as client:
             tasks = []
             for q in clean_queries:
                 tasks.append(self._fetch_ddg(client, q))
@@ -210,24 +218,58 @@ class WebScraperService:
         logger.info(f"Online web scraper discovered {len(results)} unique URLs across {len(clean_queries)} queries.")
         return results
 
-    async def enrich_articles(self, articles: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    @staticmethod
+    def _rank_candidates_for_scraping(
+        articles: List[Dict[str, Any]], claim_text: str = "", entities: Optional[List[str]] = None
+    ) -> List[Dict[str, Any]]:
+        """Rank articles by claim/entity overlap + credibility tier before selecting scrape targets."""
+        tokens = {w for w in re.findall(r"[a-zA-Z0-9]{3,}", (claim_text or "").lower())}
+        entity_tokens = {e.lower() for e in (entities or []) if len(e) >= 2}
+
+        def score(art: Dict[str, Any]) -> float:
+            haystack = f"{art.get('title', '')} {art.get('content', '')}".lower()
+            kw_score = sum(1 for t in tokens if t in haystack) / max(1, len(tokens)) if tokens else 0.0
+            ent_score = sum(1 for e in entity_tokens if e in haystack) / max(1, len(entity_tokens)) if entity_tokens else 0.0
+            tier_score = _TIER_WEIGHTS.get(art.get("credibility_tier", ""), 0.05)
+            return kw_score + (0.5 * ent_score) + tier_score
+
+        return sorted(articles, key=score, reverse=True)
+
+    async def enrich_articles(
+        self,
+        articles: List[Dict[str, Any]],
+        claim_text: str = "",
+        entities: Optional[List[str]] = None,
+    ) -> List[Dict[str, Any]]:
         """
-        Concurrently scrape full article text from top candidate URLs whose content is short or truncated.
-        Gracefully falls back to existing snippets if a site blocks scraping or times out.
+        Rank candidates and concurrently scrape full article text using a shared async HTTPX pool
+        and per-domain concurrency limits. Gracefully falls back to snippets on failure.
         """
         if not self.is_configured() or not articles:
             return articles
 
-        candidates: List[Dict[str, Any]] = []
+        now_iso = datetime.now(timezone.utc).isoformat()
         for art in articles:
+            art.setdefault("retrieved_at", now_iso)
+            art.setdefault("extraction_method", "search_snippet")
+            art.setdefault("extraction_status", "SNIPPET_ONLY")
+            art.setdefault(
+                "evidence_quality",
+                "FULL_TEXT" if len(str(art.get("content") or "")) >= 500 else "SNIPPET_ONLY",
+            )
+
+        ranked = self._rank_candidates_for_scraping(articles, claim_text=claim_text, entities=entities)
+        candidates: List[Dict[str, Any]] = []
+        for art in ranked:
             url = str(art.get("url") or "").strip()
             content = str(art.get("content") or "")
-            # Skip opaque Google News RSS wrapper URLs (handled by RSS title) and already-rich articles
             if not url.startswith(("http://", "https://")):
                 continue
             if "news.google.com/rss/" in url:
                 continue
             if len(content) >= 500:
+                art["extraction_status"] = "EXTRACTED"
+                art["evidence_quality"] = "FULL_TEXT"
                 continue
             candidates.append(art)
             if len(candidates) >= settings.SCRAPE_ENRICH_MAX_URLS:
@@ -236,39 +278,57 @@ class WebScraperService:
         if not candidates:
             return articles
 
-        semaphore = asyncio.Semaphore(settings.SCRAPE_MAX_CONCURRENCY)
+        global_sem = asyncio.Semaphore(settings.SCRAPE_MAX_CONCURRENCY)
+        domain_sems: Dict[str, asyncio.Semaphore] = {}
         direct_only_extractor = ArticleExtractor(
             timeout=settings.SCRAPE_TIMEOUT_SECONDS,
             min_length=120,
             firecrawl_service=None,
         )
 
-        async def _scrape_one(idx: int, art: Dict[str, Any]) -> bool:
-            url = art["url"]
-            # Conserve Firecrawl credits: allow Firecrawl fallback only on top 3 candidates
-            extractor = self.article_extractor if idx < 3 else direct_only_extractor
-            async with semaphore:
-                try:
-                    extracted = await asyncio.wait_for(
-                        run_in_threadpool(extractor.extract, url),
-                        timeout=settings.SCRAPE_TIMEOUT_SECONDS + 1.0,
-                    )
-                    if extracted and len(extracted.content) > len(str(art.get("content") or "")):
-                        art["content"] = extracted.content[:4000]
-                        art["scraped_online"] = True
-                        if not art.get("published_at") and extracted.published_date:
-                            art["published_at"] = extracted.published_date
-                        if not art.get("author") and extracted.author:
-                            art["author"] = extracted.author
-                        return True
-                except Exception as exc:
-                    logger.debug(f"Online scrape enrichment skipped for {url}: {type(exc).__name__}")
-                return False
+        limits = httpx.Limits(max_connections=10, max_keepalive_connections=5)
+        async with httpx.AsyncClient(timeout=settings.SCRAPE_TIMEOUT_SECONDS, limits=limits) as client:
 
-        outcomes = await asyncio.gather(
-            *(_scrape_one(idx, art) for idx, art in enumerate(candidates)),
-            return_exceptions=True,
-        )
+            async def _scrape_one(idx: int, art: Dict[str, Any]) -> bool:
+                url = art["url"]
+                domain = (urllib.parse.urlsplit(url).hostname or "unknown").lower()
+                domain_sem = domain_sems.setdefault(domain, asyncio.Semaphore(2))
+                extractor = self.article_extractor if idx < 3 else direct_only_extractor
+
+                async with global_sem:
+                    async with domain_sem:
+                        try:
+                            if inspect.iscoroutinefunction(getattr(extractor, "extract_async", None)):
+                                extracted = await asyncio.wait_for(
+                                    extractor.extract_async(url, client=client),
+                                    timeout=settings.SCRAPE_TIMEOUT_SECONDS + 1.5,
+                                )
+                            else:
+                                extracted = await asyncio.wait_for(
+                                    run_in_threadpool(extractor.extract, url),
+                                    timeout=settings.SCRAPE_TIMEOUT_SECONDS + 1.5,
+                                )
+                            if extracted and len(extracted.content) > len(str(art.get("content") or "")):
+                                art["content"] = extracted.content[:4000]
+                                art["scraped_online"] = True
+                                art["canonical_url"] = extracted.canonical_url or art.get("canonical_url") or url
+                                art["extraction_method"] = extracted.extraction_method
+                                art["extraction_status"] = "EXTRACTED"
+                                art["evidence_quality"] = "FULL_TEXT"
+                                if not art.get("published_at") and extracted.published_date:
+                                    art["published_at"] = extracted.published_date
+                                if not art.get("author") and extracted.author:
+                                    art["author"] = extracted.author
+                                return True
+                        except Exception as exc:
+                            logger.debug(f"Online scrape enrichment skipped for {url}: {type(exc).__name__}")
+                        return False
+
+            outcomes = await asyncio.gather(
+                *(_scrape_one(idx, art) for idx, art in enumerate(candidates)),
+                return_exceptions=True,
+            )
+
         enriched_count = sum(1 for item in outcomes if item is True)
         logger.info(f"Online web scraper enriched {enriched_count}/{len(candidates)} candidate articles with full text.")
         return articles

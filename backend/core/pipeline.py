@@ -27,6 +27,7 @@ from backend.services.source_normalizer import SourceNormalizer
 from backend.services.vector_service import VectorSearchService
 from backend.services.evidence_analyzer import EvidenceAnalyzer
 from backend.services.verdict_generator import VerdictGenerator
+from backend.services.evidence_cache_service import EvidenceCacheService
 from backend.core.config import settings
 
 logger = logging.getLogger("news_verification.pipeline")
@@ -45,6 +46,7 @@ class VerificationPipeline:
         evidence_analyzer: EvidenceAnalyzer,
         verdict_generator: VerdictGenerator,
         web_scraper_service: Optional[WebScraperService] = None,
+        evidence_cache_service: Optional[EvidenceCacheService] = None,
     ):
         self.article_extractor = article_extractor
         self.claim_extractor = claim_extractor
@@ -56,9 +58,10 @@ class VerificationPipeline:
         self.vector_service = vector_service
         self.evidence_analyzer = evidence_analyzer
         self.verdict_generator = verdict_generator
+        self.evidence_cache_service = evidence_cache_service or EvidenceCacheService()
         self._response_cache = TTLCache(ttl_seconds=300.0, max_entries=128)
 
-    async def verify(self, request: VerificationRequest) -> VerificationResponse:
+    async def verify(self, request: VerificationRequest, db=None) -> VerificationResponse:
         cache_key = f"url:{request.url}" if request.url else f"text:{(request.text or '').strip()}"
         cached_response = self._response_cache.get(cache_key)
         if cached_response is not None:
@@ -103,6 +106,9 @@ class VerificationPipeline:
                         title=article_title,
                         content=raw_text,
                         publisher=publisher,
+                        extraction_method="url_slug",
+                        extraction_status="DEGRADED_URL_SLUG",
+                        evidence_quality="URL_SLUG_ONLY",
                     )
                     extraction_limitation = (
                         f"Direct access to {publisher} was blocked by the publisher (HTTP {http_status}); "
@@ -136,6 +142,12 @@ class VerificationPipeline:
         # STAGE 2: Claim Extraction (Groq)
         t0 = time.perf_counter()
         claim_info = await run_in_threadpool(self.claim_extractor.extract_claims, raw_text, title=article_title)
+        if extracted_article is not None:
+            claim_info.extraction_status = extracted_article.extraction_status
+            claim_info.evidence_quality = extracted_article.evidence_quality
+        else:
+            claim_info.extraction_status = "TEXT_INPUT"
+            claim_info.evidence_quality = "USER_TEXT"
         stage_duration = round((time.perf_counter() - t0) * 1000, 2)
         pipeline_stages.append(PipelineStage(
             stage="claim_extraction",
@@ -203,24 +215,58 @@ class VerificationPipeline:
             details={"unique_articles": len(normalized_articles)}
         ))
 
-        # STAGE 5B: Online Content Scraping Enrichment
+        # STAGE 5B: Online Content Scraping Enrichment (with PostgreSQL Evidence Cache)
         t0 = time.perf_counter()
+        cache_hits = 0
+        if db is not None and normalized_articles:
+            canonical_urls = [str(a.get("canonical_url") or a.get("url") or "") for a in normalized_articles]
+            cached_map = await run_in_threadpool(self.evidence_cache_service.get_valid_excerpts, db, canonical_urls)
+            for art in normalized_articles:
+                c_url = str(art.get("canonical_url") or art.get("url") or "")
+                if c_url in cached_map:
+                    cached_item = cached_map[c_url]
+                    if len(cached_item["content"]) > len(str(art.get("content") or "")):
+                        art.update(cached_item)
+                        cache_hits += 1
+
         try:
             normalized_articles = await asyncio.wait_for(
-                self.web_scraper_service.enrich_articles(normalized_articles),
+                self.web_scraper_service.enrich_articles(
+                    normalized_articles,
+                    claim_text=claim_info.primary_claim,
+                    entities=claim_info.entities,
+                ),
                 timeout=12.0,
             )
             scrape_status = "COMPLETED" if settings.WEB_SCRAPING_ENABLED else "SKIPPED"
         except Exception as exc:
             logger.warning("Online content enrichment timed out or failed (%s); continuing with snippets.", type(exc).__name__)
             scrape_status = "DEGRADED"
+
+        if db is not None and normalized_articles:
+            newly_scraped = [
+                a for a in normalized_articles
+                if a.get("scraped_online") and not str(a.get("extraction_method", "")).startswith("cache:")
+            ]
+            if newly_scraped:
+                await run_in_threadpool(self.evidence_cache_service.store_excerpts, db, newly_scraped)
+
         enriched_count = sum(1 for art in normalized_articles if art.get("scraped_online"))
+        full_text_count = sum(1 for art in normalized_articles if art.get("evidence_quality") == "FULL_TEXT")
+        snippet_only_count = len(normalized_articles) - full_text_count
         stage_duration = round((time.perf_counter() - t0) * 1000, 2)
         pipeline_stages.append(PipelineStage(
             stage="online_content_scraping",
             status=scrape_status,
             duration_ms=stage_duration,
-            details={"enriched_articles": enriched_count}
+            details={
+                "raw_discovered": len(raw_articles),
+                "unique_articles": len(normalized_articles),
+                "enriched_articles": enriched_count,
+                "full_text_count": full_text_count,
+                "snippet_only_count": snippet_only_count,
+                "cache_hits": cache_hits,
+            },
         ))
 
         # STAGE 6: Semantic Vector Indexing & Retrieval (with keyword fallback)

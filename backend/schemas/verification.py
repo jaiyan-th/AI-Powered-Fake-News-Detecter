@@ -50,6 +50,8 @@ class ClaimInfo(BaseModel):
     secondary_claims: List[str] = Field(default_factory=list, description="Additional verifiable assertions")
     entities: List[str] = Field(default_factory=list, description="Key people, places, organizations, or laws")
     timeframe: Optional[str] = Field(default=None, description="Reported date or temporal context")
+    extraction_status: Optional[str] = Field(default=None, description="Input extraction status (EXTRACTED, DEGRADED_URL_SLUG, TEXT_INPUT)")
+    evidence_quality: Optional[str] = Field(default=None, description="Input content quality (FULL_TEXT, URL_SLUG_ONLY, USER_TEXT)")
 
 
 class EvidenceSource(BaseModel):
@@ -57,12 +59,18 @@ class EvidenceSource(BaseModel):
     domain: str
     title: str
     url: str
+    canonical_url: Optional[str] = None
     published_at: Optional[str] = None
+    retrieved_at: Optional[str] = None
     stance: StanceEnum = StanceEnum.NEUTRAL
     relevance_score: float = Field(ge=0.0, le=1.0, default=0.0)
     evidence_snippet: str
     credibility_tier: str = Field(default="STANDARD_NEWS")
     search_provider: str = Field(default="newsapi")
+    extraction_method: str = Field(default="search_snippet")
+    extraction_status: str = Field(default="SNIPPET_ONLY")
+    evidence_quality: str = Field(default="SNIPPET_ONLY")
+    chunk_index: int = 0
 
 
 class EvidenceSummary(BaseModel):

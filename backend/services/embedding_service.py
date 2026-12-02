@@ -5,7 +5,7 @@ Strictly used for semantic retrieval in RAG (NO ML classification).
 """
 
 import logging
-from threading import Lock
+from threading import Lock, Thread
 from typing import List
 import numpy as np
 from backend.core.config import settings
@@ -18,12 +18,23 @@ class EmbeddingService:
         self.model_name = model_name or settings.EMBEDDING_MODEL
         self._model = None
         self._initialized = False
+        self._warming = False
         self._init_lock = Lock()
 
-    def _lazy_init(self):
+    def warm_up_async(self) -> None:
+        """Start FastEmbed initialization in a daemon thread so startup/requests never block."""
+        if self._initialized or self._warming:
+            return
+        self._warming = True
+        Thread(target=self._lazy_init, daemon=True, name="fastembed-warmup").start()
+
+    def _lazy_init(self, non_blocking: bool = False):
         if self._initialized:
             return
-        with self._init_lock:
+        acquired = self._init_lock.acquire(blocking=not non_blocking)
+        if not acquired:
+            return
+        try:
             if self._initialized:
                 return
             try:
@@ -33,23 +44,13 @@ class EmbeddingService:
             except Exception as exc:
                 logger.warning("FastEmbed initialization failed: %s. Fallback vector mode enabled.", exc)
             self._initialized = True
+            self._warming = False
+        finally:
+            self._init_lock.release()
 
-    def embed_text(self, text: str) -> List[float]:
-        """Generate embedding vector for a single string"""
-        self._lazy_init()
-        if not text or not text.strip():
-            return [0.0] * settings.EMBEDDING_DIM
-
-        if self._model:
-            try:
-                embeddings = list(self._model.embed([text]))
-                return embeddings[0].tolist()
-            except Exception as e:
-                logger.error(f"Embedding generation error: {e}")
-
-        # Lexical-semantic hash vector fallback (preserves word similarity if neural model fails)
+    def _lexical_fallback(self, text: str) -> List[float]:
         import re
-        words = set(re.findall(r'\b\w+\b', text.lower()))
+        words = set(re.findall(r"\b\w+\b", text.lower()))
         vec = np.zeros(settings.EMBEDDING_DIM, dtype=np.float32)
         for w in words:
             idx = abs(hash(w)) % settings.EMBEDDING_DIM
@@ -57,12 +58,31 @@ class EmbeddingService:
         norm = np.linalg.norm(vec)
         return (vec / norm).tolist() if norm > 0 else [0.0] * settings.EMBEDDING_DIM
 
+    def embed_text(self, text: str) -> List[float]:
+        """Generate embedding vector for a single string without blocking on warm-up."""
+        if not text or not text.strip():
+            return [0.0] * settings.EMBEDDING_DIM
+        if self._warming and not self._initialized:
+            return self._lexical_fallback(text)
+
+        self._lazy_init(non_blocking=True)
+        if self._model:
+            try:
+                embeddings = list(self._model.embed([text]))
+                return embeddings[0].tolist()
+            except Exception as e:
+                logger.error(f"Embedding generation error: {e}")
+
+        return self._lexical_fallback(text)
+
     def embed_batch(self, texts: List[str]) -> List[List[float]]:
-        """Generate embeddings for a list of strings efficiently"""
-        self._lazy_init()
+        """Generate embeddings for a list of strings efficiently."""
         if not texts:
             return []
+        if self._warming and not self._initialized:
+            return [self._lexical_fallback(t) for t in texts]
 
+        self._lazy_init(non_blocking=True)
         if self._model:
             try:
                 embeddings = list(self._model.embed(texts))

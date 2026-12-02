@@ -42,7 +42,10 @@ async def lifespan(app: FastAPI):
     logger.info(f"Groq API Key configured: {bool(settings.GROQ_API_KEY)}")
     logger.info(f"NewsAPI Key configured: {bool(settings.NEWS_API_KEY)}")
     logger.info(f"SerpAPI Key configured: {bool(settings.SERPAPI_KEY)}")
+    logger.info(f"Firecrawl Key configured: {bool(settings.FIRECRAWL_API_KEY)}")
     logger.info(f"Semantic Vector Search: FastEmbed ({settings.EMBEDDING_MODEL})")
+    from backend.api.deps import get_embedding_service
+    get_embedding_service().warm_up_async()
     try:
         yield
     finally:

@@ -42,7 +42,7 @@ async def verify_news_claim(
 ) -> VerificationResponse:
     # 1. Execute verification pipeline
     user_id = current_user.id if current_user else None
-    response = await pipeline.verify(request)
+    response = await pipeline.verify(request, db=db)
 
     # 2. If user is logged in, automatically save to verification history
     if user_id is not None:

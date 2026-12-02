@@ -97,6 +97,8 @@ class VerdictGenerator:
             evidence_descriptions.append(
                 f"- Source: {s.source_name} ({s.domain})\n"
                 f"  Headline: {s.title}\n"
+                f"  Published: {s.published_at or 'Unknown'}\n"
+                f"  Evidence Quality: {s.evidence_quality} ({s.extraction_method})\n"
                 f"  Stance: {s.stance.value}\n"
                 f"  Evidence Snippet: \"{s.evidence_snippet}\"\n"
                 f"  Credibility Tier: {s.credibility_tier}"
@@ -165,6 +167,8 @@ class VerdictGenerator:
                     "Analysis based on retrieved English-language articles available at time of query.",
                     "Live breaking news may evolve as additional reports are published."
                 ]
+            if analyzed_sources and all(s.evidence_quality == "SNIPPET_ONLY" for s in analyzed_sources):
+                limitations.append("Evaluated sources were available as search/RSS snippets rather than full article text.")
 
             return VerificationResponse(
                 verdict=verdict,

@@ -28,6 +28,7 @@ from backend.services.evidence_analyzer import EvidenceAnalyzer
 from backend.services.verdict_generator import VerdictGenerator
 from backend.services.auth_service import AuthService
 from backend.services.history_service import HistoryService
+from backend.services.evidence_cache_service import EvidenceCacheService
 from backend.core.pipeline import VerificationPipeline
 
 security_bearer = HTTPBearer(auto_error=False)
@@ -128,6 +129,11 @@ def get_verdict_generator() -> VerdictGenerator:
 
 
 @lru_cache()
+def get_evidence_cache_service() -> EvidenceCacheService:
+    return EvidenceCacheService()
+
+
+@lru_cache()
 def get_verification_pipeline() -> VerificationPipeline:
     return VerificationPipeline(
         article_extractor=get_article_extractor(),
@@ -139,7 +145,8 @@ def get_verification_pipeline() -> VerificationPipeline:
         source_normalizer=get_source_normalizer(),
         vector_service=get_vector_service(),
         evidence_analyzer=get_evidence_analyzer(),
-        verdict_generator=get_verdict_generator()
+        verdict_generator=get_verdict_generator(),
+        evidence_cache_service=get_evidence_cache_service(),
     )
 
 

@@ -103,10 +103,6 @@ class FirecrawlService:
                 json={
                     "query": query,
                     "limit": min(settings.WEB_SEARCH_LIMIT, 6),
-                    "scrapeOptions": {
-                        "formats": ["markdown"],
-                        "onlyMainContent": True,
-                    },
                 },
             )
             if resp.status_code == 401:

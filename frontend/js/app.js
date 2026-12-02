@@ -198,6 +198,24 @@ function renderReport(data) {
         element('li', evidence.contradicting + ' contradicting'),
         element('li', evidence.neutral + ' for context')
     );
+    const scrapeStage = (data.pipeline_stages || []).find((s) => s.stage === 'online_content_scraping');
+    const telemetryEl = byId('evidence-telemetry');
+    if (telemetryEl) {
+        const parts = [];
+        if (scrapeStage && scrapeStage.details) {
+            const d = scrapeStage.details;
+            if (typeof d.raw_discovered === 'number') parts.push(d.raw_discovered + ' discovered');
+            if (typeof d.unique_articles === 'number') parts.push(d.unique_articles + ' unique');
+            if (typeof d.full_text_count === 'number') parts.push(d.full_text_count + ' full-text scraped');
+            if (typeof d.snippet_only_count === 'number') parts.push(d.snippet_only_count + ' snippet-only');
+            if (d.cache_hits > 0) parts.push(d.cache_hits + ' cached');
+        }
+        if (typeof data.processing_time_ms === 'number' && data.processing_time_ms > 0) {
+            parts.push((data.processing_time_ms / 1000).toFixed(1) + 's total');
+        }
+        telemetryEl.textContent = parts.join(' · ');
+        telemetryEl.hidden = parts.length === 0;
+    }
     byId('limitations').hidden = !data.limitations?.length;
     byId('limitations').open = false;
     byId('limitations-list').replaceChildren(...(data.limitations || []).map((item) => element('li', item)));
@@ -208,9 +226,23 @@ function renderReport(data) {
     byId('report-heading').focus();
 }
 
+const tierLabels = {
+    INSTITUTIONAL_OFFICIAL: 'Official / Institutional',
+    WIRE_AND_PRIMARY_AGENCY: 'Wire / Primary Agency',
+    ESTABLISHED_NEWS_ORGANIZATION: 'Established Newsroom',
+    GENERAL_WEB_SOURCE: 'Web Publication',
+};
+
 function renderSource(source) {
     const card = element('article', '', 'card source');
-    const attribution = [source.source_name || source.domain, formatDate(source.published_at)].filter(Boolean);
+    const qualityLabel = source.evidence_quality === 'FULL_TEXT' ? 'Full article' : 'Snippet only';
+    const tierLabel = tierLabels[source.credibility_tier] || '';
+    const attribution = [
+        source.source_name || source.domain,
+        tierLabel,
+        formatDate(source.published_at),
+        qualityLabel + (source.extraction_method ? ' (' + source.extraction_method + ')' : ''),
+    ].filter(Boolean);
     card.append(
         badge(source.stance, stanceLabels[source.stance] || 'Provides context'),
         element('h3', source.title || 'Source article'),

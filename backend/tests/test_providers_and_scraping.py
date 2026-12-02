@@ -443,7 +443,7 @@ async def test_firecrawl_search_and_indian_express_rss(monkeypatch):
     rss_results = await rss.search(["artificial intelligence governance parliament"])
     assert len(rss_results) == 1
     assert rss_results[0]["source_name"] == "The Indian Express"
-    assert rss_results[0]["search_provider"] == "indian_express_rss"
+    assert rss_results[0]["search_provider"].startswith("rss:")
     assert rss_results[0]["author"] == "Express Tech"
 
 
@@ -517,3 +517,125 @@ async def test_pipeline_survives_vector_search_failure():
     vec_stage = next(s for s in response.pipeline_stages if s.stage == "semantic_vector_retrieval")
     assert vec_stage.status == "DEGRADED"
     assert vec_stage.details["top_k_retrieved"] == 1
+
+
+def test_topic_aware_rss_selection_and_near_duplicate_filtering():
+    from backend.services.rss_feed_service import RssFeedService
+
+    rss = RssFeedService()
+    assert "finance" in rss.detect_topics(["RBI repo rate inflation bank"])
+    assert "health" in rss.detect_topics(["WHO vaccine outbreak"])
+    assert "tamil_nadu" in rss.detect_topics(["Chennai Tamil Nadu cyclone"])
+
+    selected_finance = [s.key for s in rss._select_feeds(["RBI repo rate inflation"])]
+    assert "rbi" in selected_finance
+
+    normalizer = SourceNormalizer(SourceCredibilityService())
+    articles = [
+        {
+            "title": "Cabinet approves national solar grid funding plan",
+            "url": "https://reuters.com/world/solar-plan-1",
+            "source_name": "Reuters",
+            "content": "The cabinet approved the national solar grid funding plan on Tuesday.",
+        },
+        {
+            "title": "Cabinet approves national solar grid funding plan today",
+            "url": "https://apnews.com/article/solar-plan-2",
+            "source_name": "AP News",
+            "content": "Different wording but same wire story about the cabinet solar grid funding.",
+        },
+        {
+            "title": "Internal admin leak",
+            "url": "http://127.0.0.1:8080/secret",
+            "source_name": "Internal",
+            "content": "Should be rejected by SSRF guard in SourceNormalizer.",
+        },
+    ]
+    deduped = normalizer.normalize_and_deduplicate(articles)
+    assert len(deduped) == 1
+    assert deduped[0]["source_name"] == "Reuters"
+
+
+def test_evidence_cache_service_stores_retrieves_and_expires(test_database):
+    from datetime import datetime, timedelta, timezone
+    from backend.db.database import SessionLocal
+    from backend.db.models import ArticleEvidenceCache
+    from backend.services.evidence_cache_service import EvidenceCacheService
+
+    cache = EvidenceCacheService(ttl_hours=6)
+    with SessionLocal() as db:
+        stored = cache.store_excerpts(db, [
+            {
+                "url": "https://www.reuters.com/world/test-cache?utm_source=x",
+                "canonical_url": "https://www.reuters.com/world/test-cache",
+                "domain": "reuters.com",
+                "title": "Cached Reuters Report",
+                "author": "Wire Desk",
+                "published_at": "2026-12-01T10:00:00Z",
+                "content": "A" * 200,
+                "extraction_method": "json_ld",
+                "extraction_status": "EXTRACTED",
+                "evidence_quality": "FULL_TEXT",
+                "scraped_online": True,
+            }
+        ])
+        assert stored == 1
+
+        hits = cache.get_valid_excerpts(db, ["https://www.reuters.com/world/test-cache"])
+        assert "https://www.reuters.com/world/test-cache" in hits
+        assert hits["https://www.reuters.com/world/test-cache"]["extraction_method"] == "cache:json_ld"
+
+        # Force expiration and verify purge
+        row = db.query(ArticleEvidenceCache).first()
+        row.expires_at = datetime.now(timezone.utc) - timedelta(minutes=1)
+        db.commit()
+        assert cache.get_valid_excerpts(db, ["https://www.reuters.com/world/test-cache"]) == {}
+        assert cache.purge_expired(db) == 1
+
+
+def test_vector_service_passage_chunking_preserves_metadata():
+    from backend.services.embedding_service import EmbeddingService
+    from backend.services.vector_service import VectorSearchService
+
+    emb = EmbeddingService()
+    vec = VectorSearchService(emb)
+    long_text = " ".join([f"Sentence {i} confirms the solar grid expansion in Tamil Nadu." for i in range(40)])
+    chunks = vec._split_into_chunks(long_text, target_words=120, overlap_words=25)
+    assert len(chunks) >= 2
+
+    results = vec.search(
+        "chunk-meta-test",
+        [
+            {
+                "article_id": "a1",
+                "source_name": "The Hindu",
+                "domain": "thehindu.com",
+                "title": "Solar Grid Expansion",
+                "url": "https://thehindu.com/solar",
+                "canonical_url": "https://thehindu.com/solar",
+                "published_at": "2026-12-01",
+                "content": long_text,
+                "extraction_method": "json_ld",
+                "extraction_status": "EXTRACTED",
+                "evidence_quality": "FULL_TEXT",
+                "credibility_tier": "ESTABLISHED_NEWS_ORGANIZATION",
+                "search_provider": "rss:the_hindu",
+            }
+        ],
+        "solar grid expansion in Tamil Nadu",
+        top_k=1,
+    )
+    assert len(results) == 1
+    assert results[0]["extraction_method"] == "json_ld"
+    assert results[0]["evidence_quality"] == "FULL_TEXT"
+    assert results[0]["canonical_url"] == "https://thehindu.com/solar"
+
+
+def test_embedding_service_does_not_block_during_warmup():
+    from backend.services.embedding_service import EmbeddingService
+
+    emb = EmbeddingService()
+    emb._warming = True
+    vec = emb.embed_text("Solar grid expansion in Tamil Nadu")
+    assert len(vec) == 384
+    assert any(v != 0.0 for v in vec)

@@ -1,12 +1,14 @@
 """
-Curated RSS Feed Search Service (The Indian Express & Topic-Matched Feeds)
-Zero-key real-time RSS ingestion with concurrent fetching and keyword relevance filtering.
+Topic-Aware Curated RSS Source Registry & Feed Search Service
+Includes verified official RSS feeds for Indian Express, The Hindu (National & Tamil Nadu),
+BBC News, NDTV, Times of India, Hindustan Times, PIB, RBI, WHO, Alt News, and BOOM Live.
 """
 
 import asyncio
 import logging
 import re
 import xml.etree.ElementTree as ET
+from dataclasses import dataclass
 from typing import Any, Dict, List, Set
 
 import httpx
@@ -24,62 +26,63 @@ _BROWSER_HEADERS = {
     "Accept": "application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8",
 }
 
-# Core Indian Express feeds always queried for broad breaking coverage
-INDIAN_EXPRESS_CORE_FEEDS: Dict[str, str] = {
-    "india": "https://indianexpress.com/section/india/feed/",
-    "world": "https://indianexpress.com/section/world/feed/",
-    "politics": "https://indianexpress.com/section/politics/feed/",
-    "business": "https://indianexpress.com/section/business/feed/",
-    "technology": "https://indianexpress.com/section/technology/feed/",
-    "explained": "https://indianexpress.com/section/explained/feed/",
-    "live-news": "https://indianexpress.com/section/live-news/feed/",
-    "sports": "https://indianexpress.com/section/sports/feed/",
-}
 
-# Curated Indian Express section/topic RSS feeds matched dynamically by query keywords
-INDIAN_EXPRESS_TOPIC_FEEDS: Dict[str, str] = {
-    "ai": "https://indianexpress.com/section/technology/artificial-intelligence/feed/",
-    "artificial intelligence": "https://indianexpress.com/section/technology/artificial-intelligence/feed/",
-    "economy": "https://indianexpress.com/section/business/economy/feed/",
-    "budget": "https://indianexpress.com/section/business/budget/feed/",
-    "bank": "https://indianexpress.com/section/business/banking-and-finance/feed/",
-    "finance": "https://indianexpress.com/section/business/banking-and-finance/feed/",
-    "market": "https://indianexpress.com/section/business/market/feed/",
-    "aviation": "https://indianexpress.com/section/business/aviation/feed/",
-    "climate": "https://indianexpress.com/section/world/climate-change/feed/",
-    "bangladesh": "https://indianexpress.com/section/world/bangladesh/feed/",
-    "pakistan": "https://indianexpress.com/section/pakistan/feed/",
-    "elections": "https://indianexpress.com/elections/feed/",
-    "governance": "https://indianexpress.com/section/governance/feed/",
-    "education": "https://indianexpress.com/section/education/feed/",
-    "exams": "https://indianexpress.com/section/education/exams/feed/",
-    "health": "https://indianexpress.com/section/health-wellness/feed/",
-    "science": "https://indianexpress.com/section/technology/science/feed/",
-    "cricket": "https://indianexpress.com/section/sports/cricket/feed/",
-    "ipl": "https://indianexpress.com/section/sports/ipl/feed/",
-    "football": "https://indianexpress.com/section/sports/football/feed/",
-    "olympics": "https://indianexpress.com/section/olympics/feed/",
-    "bollywood": "https://indianexpress.com/section/entertainment/bollywood/feed/",
-    "hollywood": "https://indianexpress.com/section/entertainment/hollywood/feed/",
-    "delhi": "https://indianexpress.com/section/cities/delhi/feed/",
-    "mumbai": "https://indianexpress.com/section/cities/mumbai/feed/",
-    "chennai": "https://indianexpress.com/section/cities/chennai/feed/",
-    "bangalore": "https://indianexpress.com/section/cities/bangalore/feed/",
-    "bengaluru": "https://indianexpress.com/section/cities/bangalore/feed/",
-    "kolkata": "https://indianexpress.com/section/cities/kolkata/feed/",
-    "hyderabad": "https://indianexpress.com/section/cities/hyderabad/feed/",
-    "pune": "https://indianexpress.com/section/cities/pune/feed/",
-    "kerala": "https://indianexpress.com/section/india/kerala/feed/",
-    "assam": "https://indianexpress.com/section/north-east-india/assam/feed/",
-    "manipur": "https://indianexpress.com/section/north-east-india/manipur/feed/",
-    "jaipur": "https://indianexpress.com/section/cities/jaipur/feed/",
-    "lucknow": "https://indianexpress.com/section/cities/lucknow/feed/",
-    "ahmedabad": "https://indianexpress.com/section/cities/ahmedabad/feed/",
-    "chandigarh": "https://indianexpress.com/section/cities/chandigarh/feed/",
-    "research": "https://indianexpress.com/section/research/feed/",
-    "law": "https://indianexpress.com/section/explained/explained-law/feed/",
-    "supreme court": "https://indianexpress.com/section/explained/explained-law/feed/",
-    "parliament": "https://indianexpress.com/section/politics/feed/",
+@dataclass(frozen=True)
+class RssSource:
+    key: str
+    name: str
+    domain: str
+    url: str
+    topics: tuple[str, ...]
+
+
+# Verified accessible RSS feeds (tested HTTP 200 + valid RSS XML)
+VERIFIED_RSS_REGISTRY: tuple[RssSource, ...] = (
+    # Core Indian & International Newsrooms
+    RssSource("ie_india", "The Indian Express", "indianexpress.com", "https://indianexpress.com/section/india/feed/", ("general", "india", "policy")),
+    RssSource("ie_world", "The Indian Express", "indianexpress.com", "https://indianexpress.com/section/world/feed/", ("world", "international")),
+    RssSource("ie_politics", "The Indian Express", "indianexpress.com", "https://indianexpress.com/section/politics/feed/", ("policy", "elections")),
+    RssSource("ie_business", "The Indian Express", "indianexpress.com", "https://indianexpress.com/section/business/feed/", ("finance", "business")),
+    RssSource("ie_economy", "The Indian Express", "indianexpress.com", "https://indianexpress.com/section/business/economy/feed/", ("finance", "economy")),
+    RssSource("ie_banking", "The Indian Express", "indianexpress.com", "https://indianexpress.com/section/business/banking-and-finance/feed/", ("finance", "banking")),
+    RssSource("ie_tech", "The Indian Express", "indianexpress.com", "https://indianexpress.com/section/technology/feed/", ("tech", "ai")),
+    RssSource("ie_ai", "The Indian Express", "indianexpress.com", "https://indianexpress.com/section/technology/artificial-intelligence/feed/", ("ai", "tech")),
+    RssSource("ie_explained", "The Indian Express", "indianexpress.com", "https://indianexpress.com/section/explained/feed/", ("general", "policy", "law")),
+    RssSource("ie_weather", "The Indian Express", "indianexpress.com", "https://indianexpress.com/section/weather/feed/", ("weather", "climate")),
+    RssSource("ie_climate", "The Indian Express", "indianexpress.com", "https://indianexpress.com/section/world/climate-change/feed/", ("weather", "climate")),
+    RssSource("ie_health", "The Indian Express", "indianexpress.com", "https://indianexpress.com/section/health-wellness/feed/", ("health",)),
+    RssSource("ie_chennai", "The Indian Express", "indianexpress.com", "https://indianexpress.com/section/cities/chennai/feed/", ("tamil_nadu", "regional")),
+    RssSource("ie_sports", "The Indian Express", "indianexpress.com", "https://indianexpress.com/section/sports/feed/", ("sports", "cricket")),
+
+    # Established Broadcasters & National Dailies
+    RssSource("the_hindu", "The Hindu", "thehindu.com", "https://www.thehindu.com/news/national/feeder/default.rss", ("general", "india", "policy")),
+    RssSource("the_hindu_tn", "The Hindu", "thehindu.com", "https://www.thehindu.com/news/national/tamil-nadu/feeder/default.rss", ("tamil_nadu", "regional", "weather")),
+    RssSource("bbc_world", "BBC News", "bbc.com", "https://feeds.bbci.co.uk/news/world/rss.xml", ("world", "international")),
+    RssSource("bbc_india", "BBC News", "bbc.com", "https://feeds.bbci.co.uk/news/world/asia/india/rss.xml", ("general", "india")),
+    RssSource("ndtv_india", "NDTV", "ndtv.com", "https://feeds.feedburner.com/ndtvnews-india-news", ("general", "india")),
+    RssSource("toi_india", "Times of India", "timesofindia.indiatimes.com", "https://timesofindia.indiatimes.com/rssfeeds/-2128936835.cms", ("general", "india")),
+    RssSource("ht_india", "Hindustan Times", "hindustantimes.com", "https://www.hindustantimes.com/feeds/rss/india-news/rssfeed.xml", ("general", "india")),
+
+    # Institutional & Regulatory Authorities
+    RssSource("pib", "Press Information Bureau", "pib.gov.in", "https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3", ("policy", "government", "india")),
+    RssSource("rbi", "Reserve Bank of India", "rbi.org.in", "https://www.rbi.org.in/pressreleases_rss.xml", ("finance", "banking", "economy")),
+    RssSource("who", "World Health Organization", "who.int", "https://www.who.int/rss-feeds/news-english.xml", ("health", "international")),
+
+    # Independent Fact-Checking Organizations
+    RssSource("altnews", "Alt News", "altnews.in", "https://www.altnews.in/feed/", ("factcheck", "viral")),
+    RssSource("boomlive", "BOOM Live", "boomlive.in", "https://www.boomlive.in/feed", ("factcheck", "viral")),
+)
+
+_TOPIC_KEYWORDS: Dict[str, tuple[str, ...]] = {
+    "weather": ("weather", "rain", "cyclone", "monsoon", "flood", "heatwave", "imd", "storm", "climate"),
+    "policy": ("parliament", "bill", "cabinet", "ministry", "government", "supreme court", "election", "law", "scheme", "pib"),
+    "finance": ("rbi", "bank", "inflation", "repo", "gdp", "tax", "budget", "rupee", "stock", "market", "economy", "sebi"),
+    "health": ("who", "health", "vaccine", "virus", "hospital", "disease", "medical", "outbreak", "icmr"),
+    "tamil_nadu": ("tamil nadu", "chennai", "coimbatore", "madurai", "trichy", "salem", "dmk", "aiadmk"),
+    "ai": ("artificial intelligence", "openai", "llm", "chatgpt", "ai ", "semiconductor"),
+    "factcheck": ("viral", "fake", "hoax", "rumor", "claim", "morphed", "deepfake", "video"),
+    "world": ("us ", "china", "russia", "ukraine", "israel", "gaza", "un ", "europe", "uk "),
+    "sports": ("cricket", "ipl", "fifa", "olympic", "bcci", "icc", "match"),
 }
 
 _STOP_WORDS = {
@@ -90,28 +93,44 @@ _STOP_WORDS = {
 
 
 class RssFeedService:
-    def __init__(self):
+    def __init__(self, registry: tuple[RssSource, ...] = VERIFIED_RSS_REGISTRY):
+        self.registry = registry
         self.timeout = settings.REQUEST_TIMEOUT_SECONDS
 
     def is_configured(self) -> bool:
         return bool(settings.RSS_FEEDS_ENABLED)
 
     @staticmethod
-    def _select_feeds(queries: List[str]) -> List[str]:
-        """Select up to 8 relevant Indian Express RSS feed URLs for the given queries."""
+    def detect_topics(queries: List[str]) -> Set[str]:
         combined = " ".join(queries).lower()
-        selected: List[str] = []
+        detected: Set[str] = set()
+        for topic, keywords in _TOPIC_KEYWORDS.items():
+            if any(kw in combined for kw in keywords):
+                detected.add(topic)
+        if not detected:
+            detected.add("general")
+        return detected
 
-        for keyword, feed_url in INDIAN_EXPRESS_TOPIC_FEEDS.items():
-            if keyword in combined and feed_url not in selected:
-                selected.append(feed_url)
-            if len(selected) >= 4:
+    def _select_feeds(self, queries: List[str], max_feeds: int = 8) -> List[RssSource]:
+        """Select up to `max_feeds` topic-matched and core verified RSS sources."""
+        topics = self.detect_topics(queries)
+        selected: List[RssSource] = []
+        seen_urls: Set[str] = set()
+
+        # 1. Prioritize topic-specific institutional and specialist sources
+        for src in self.registry:
+            if any(t in topics for t in src.topics) and src.url not in seen_urls:
+                selected.append(src)
+                seen_urls.add(src.url)
+            if len(selected) >= max_feeds - 2:
                 break
 
-        for feed_url in INDIAN_EXPRESS_CORE_FEEDS.values():
-            if feed_url not in selected:
-                selected.append(feed_url)
-            if len(selected) >= 8:
+        # 2. Fill remaining slots with broad national/international coverage
+        for src in self.registry:
+            if "general" in src.topics and src.url not in seen_urls:
+                selected.append(src)
+                seen_urls.add(src.url)
+            if len(selected) >= max_feeds:
                 break
 
         return selected
@@ -126,7 +145,7 @@ class RssFeedService:
         return tokens
 
     @staticmethod
-    def _parse_rss(xml_bytes: bytes, feed_url: str) -> List[Dict[str, Any]]:
+    def _parse_rss(xml_bytes: bytes, source: RssSource) -> List[Dict[str, Any]]:
         items: List[Dict[str, Any]] = []
         try:
             root = ET.fromstring(xml_bytes)
@@ -148,44 +167,44 @@ class RssFeedService:
                     break
 
             clean_desc = BeautifulSoup(raw_desc, "html.parser").get_text(" ", strip=True) if raw_desc else ""
-            content = clean_desc if len(clean_desc) >= 35 else f"{title}. Reported by The Indian Express."
+            content = clean_desc if len(clean_desc) >= 35 else f"{title}. Reported by {source.name}."
 
             items.append({
                 "title": title,
                 "url": link,
-                "source_name": "The Indian Express",
-                "domain": "indianexpress.com",
+                "source_name": source.name,
+                "domain": source.domain,
                 "author": author,
                 "published_at": pub_date,
                 "content": content,
                 "description": clean_desc or title,
-                "search_provider": "indian_express_rss",
-                "matched_query": feed_url,
+                "search_provider": f"rss:{source.key}",
+                "matched_query": source.url,
             })
         return items
 
-    async def _fetch_feed(self, client: httpx.AsyncClient, feed_url: str) -> List[Dict[str, Any]]:
+    async def _fetch_feed(self, client: httpx.AsyncClient, source: RssSource) -> List[Dict[str, Any]]:
         try:
-            resp = await client.get(feed_url, headers=_BROWSER_HEADERS)
+            resp = await client.get(source.url, headers=_BROWSER_HEADERS)
             if resp.status_code == 200 and resp.content:
-                return self._parse_rss(resp.content, feed_url)
+                return self._parse_rss(resp.content, source)
         except Exception as exc:
-            logger.debug(f"RSS feed fetch failed for {feed_url}: {exc}")
+            logger.debug(f"RSS feed fetch failed for {source.key}: {exc}")
         return []
 
     async def search(self, queries: List[str]) -> List[Dict[str, Any]]:
-        """Fetch relevant Indian Express RSS feeds concurrently and filter by query keyword overlap."""
+        """Fetch topic-matched verified RSS feeds concurrently and filter by query keyword overlap."""
         if not self.is_configured() or not queries:
             return []
 
-        feed_urls = self._select_feeds(queries)
+        selected_sources = self._select_feeds(queries)
         tokens = self._query_tokens(queries)
         if not tokens:
             return []
 
         async with httpx.AsyncClient(timeout=self.timeout, follow_redirects=True) as client:
             batches = await asyncio.gather(
-                *(self._fetch_feed(client, url) for url in feed_urls),
+                *(self._fetch_feed(client, src) for src in selected_sources),
                 return_exceptions=True,
             )
 
@@ -200,7 +219,6 @@ class RssFeedService:
                     continue
                 haystack = f"{art['title']} {art['content']}".lower()
                 overlap = sum(1 for tok in tokens if tok in haystack)
-                # Require at least 2 matching query tokens (or 1 if query only has 1 token)
                 min_overlap = 1 if len(tokens) <= 2 else 2
                 if overlap >= min_overlap:
                     seen_urls.add(url)
@@ -208,5 +226,5 @@ class RssFeedService:
 
         scored.sort(key=lambda pair: pair[0], reverse=True)
         matched = [art for _, art in scored[: settings.WEB_SEARCH_LIMIT]]
-        logger.info(f"Indian Express RSS matched {len(matched)} relevant articles across {len(feed_urls)} feeds.")
+        logger.info(f"Topic-aware RSS registry matched {len(matched)} relevant articles across {len(selected_sources)} feeds.")
         return matched
