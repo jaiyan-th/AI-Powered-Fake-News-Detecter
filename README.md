@@ -212,6 +212,8 @@ The container runs as a non-root user (`10001:10001`) and binds to `127.0.0.1:80
 ### Render
 `render.yaml` is preconfigured with the build command, Uvicorn start command (`--workers 1 --limit-concurrency 32`), `TRUST_PROXY_HEADERS=true`, and `/api/v1/health` check. Set `DATABASE_URL`, `GROQ_API_KEY`, `NEWS_API_KEY`, and `FIRECRAWL_API_KEY` in the Render Environment tab.
 
+Production starts without eagerly downloading or loading FastEmbed; the model initializes on demand. Set `EMBEDDING_WARMUP_ON_STARTUP=true` only when the host has enough memory and you want to preload the model. The first verification may take longer with on-demand loading.
+
 ---
 
 ## 📡 API Reference

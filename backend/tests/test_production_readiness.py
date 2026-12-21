@@ -51,3 +51,29 @@ def test_verify_rate_limit_returns_429(monkeypatch):
     assert blocked.status_code == 429
     assert blocked.json()["error"] == "RateLimitExceeded"
     assert int(blocked.headers["Retry-After"]) >= 1
+
+
+def test_production_startup_defers_embedding_initialization(monkeypatch):
+    from unittest.mock import Mock
+    from backend.api import deps
+
+    embedding = Mock()
+    monkeypatch.setattr(deps, "get_embedding_service", Mock(return_value=embedding))
+    monkeypatch.setattr(settings, "PRODUCTION", True)
+    monkeypatch.setattr(settings, "EMBEDDING_WARMUP_ON_STARTUP", None)
+    with TestClient(app) as startup_client:
+        assert startup_client.get("/").status_code == 200
+    embedding.warm_up_async.assert_not_called()
+
+
+def test_production_startup_allows_explicit_embedding_warmup(monkeypatch):
+    from unittest.mock import Mock
+    from backend.api import deps
+
+    embedding = Mock()
+    monkeypatch.setattr(deps, "get_embedding_service", Mock(return_value=embedding))
+    monkeypatch.setattr(settings, "PRODUCTION", True)
+    monkeypatch.setattr(settings, "EMBEDDING_WARMUP_ON_STARTUP", True)
+    with TestClient(app) as startup_client:
+        assert startup_client.get("/").status_code == 200
+    embedding.warm_up_async.assert_called_once()

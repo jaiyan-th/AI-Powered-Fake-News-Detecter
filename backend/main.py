@@ -44,8 +44,16 @@ async def lifespan(app: FastAPI):
     logger.info(f"SerpAPI Key configured: {bool(settings.SERPAPI_KEY)}")
     logger.info(f"Firecrawl Key configured: {bool(settings.FIRECRAWL_API_KEY)}")
     logger.info(f"Semantic Vector Search: FastEmbed ({settings.EMBEDDING_MODEL})")
-    from backend.api.deps import get_embedding_service
-    get_embedding_service().warm_up_async()
+    # Model downloads and ONNX initialization can compete with the web server
+    # for RAM on small production instances. Keep startup lightweight by default.
+    warmup = settings.EMBEDDING_WARMUP_ON_STARTUP
+    if warmup is None:
+        warmup = not settings.PRODUCTION
+    if warmup:
+        from backend.api.deps import get_embedding_service
+        get_embedding_service().warm_up_async()
+    else:
+        logger.info("FastEmbed startup warm-up disabled; model will load on demand.")
     try:
         yield
     finally:

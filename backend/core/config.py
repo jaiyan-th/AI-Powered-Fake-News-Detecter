@@ -46,6 +46,7 @@ class Settings(BaseSettings):
     # Embeddings
     EMBEDDING_MODEL: str = Field(default="BAAI/bge-small-en-v1.5", description="FastEmbed model identifier")
     EMBEDDING_DIM: int = Field(default=384, description="Embedding vector dimensions")
+    EMBEDDING_WARMUP_ON_STARTUP: Optional[bool] = None  # Default: local only; production loads on demand.
 
     # Groq LLM Configuration
     GROQ_MODEL: str = Field(default="openai/gpt-oss-120b", description="Primary Groq model for speed and accuracy")
