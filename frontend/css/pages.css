@@ -228,15 +228,22 @@
   font-weight: 600;
 }
 
+.hero-mockup-globe {
+  position: relative;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+
 .hero-globe-frame {
   position: relative;
-  z-index: 2;
-  border-radius: var(--radius-xl);
+  width: min(100%, 490px);
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
   overflow: hidden;
-  border: 1px solid var(--border-strong);
-  background: #040c18;
-  box-shadow: var(--shadow-md);
-  aspect-ratio: 16 / 11;
+  border: none;
+  background: transparent;
+  box-shadow: 0 22px 54px rgba(34, 21, 14, 0.14);
 }
 
 .hero-globe-frame img {
@@ -244,7 +251,26 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 70% center;
+  object-position: 73% 48%;
+  transform: scale(1.08);
+  filter: sepia(0.92) hue-rotate(-34deg) saturate(1.9) brightness(0.92) contrast(1.16);
+}
+
+.hero-globe-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 38% 35%, rgba(242, 116, 71, 0.18) 0%, transparent 52%),
+    radial-gradient(circle at 65% 68%, rgba(34, 21, 14, 0.34) 0%, transparent 65%);
+  box-shadow: inset 0 0 0 1px rgba(217, 75, 27, 0.22), inset 0 0 38px rgba(34, 21, 14, 0.28);
+  pointer-events: none;
+}
+
+.hero-mockup-globe .mockup-float {
+  right: 1rem;
+  bottom: 0.75rem;
 }
 
 .mockup-float {
