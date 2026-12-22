@@ -42,7 +42,8 @@ class QueryGenerator:
             result = self.groq_service.generate_json(
                 system_prompt=system_prompt,
                 user_prompt=user_prompt,
-                temperature=0.1
+                temperature=0.1,
+                max_tokens=250,
             )
             raw_queries = result.get("queries", [])
             valid_queries = [

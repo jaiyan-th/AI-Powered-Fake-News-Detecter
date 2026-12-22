@@ -55,20 +55,24 @@ class Settings(BaseSettings):
         default_factory=lambda: ["openai/gpt-oss-20b", "llama-3.3-70b-versatile", "llama-3.1-8b-instant"],
         description="Ordered fallback Groq models when primary model fails or is rate-limited"
     )
-    GROQ_TIMEOUT_SECONDS: int = 25
-    GROQ_MAX_RETRIES: int = 3
+    GROQ_TIMEOUT_SECONDS: int = 12
+    GROQ_MAX_RETRIES: int = 2
 
     # Search, Web Scraping & Retrieval Limits
     NEWS_API_LIMIT: int = 15
     SERPAPI_LIMIT: int = 15
     WEB_SCRAPING_ENABLED: bool = True
     RSS_FEEDS_ENABLED: bool = True
+    RSS_CACHE_TTL_SECONDS: float = 180.0
     WEB_SEARCH_LIMIT: int = 10
-    FIRECRAWL_TIMEOUT_SECONDS: int = 15
-    SCRAPE_ENRICH_MAX_URLS: int = 8
-    SCRAPE_TIMEOUT_SECONDS: int = 5
-    SCRAPE_MAX_CONCURRENCY: int = 5
-    REQUEST_TIMEOUT_SECONDS: int = 6
+    SEARCH_STAGE_TIMEOUT_SECONDS: float = 10.0
+    SCRAPE_STAGE_TIMEOUT_SECONDS: float = 9.0
+    FIRECRAWL_TIMEOUT_SECONDS: int = 10
+    SCRAPE_ENRICH_MAX_URLS: int = 10
+    SCRAPE_TIMEOUT_SECONDS: int = 4
+    SCRAPE_MAX_CONCURRENCY: int = 6
+    REQUEST_TIMEOUT_SECONDS: int = 5
+    MAX_SEARCH_RESPONSE_BYTES: int = 2 * 1024 * 1024
     TOP_K_EVIDENCE: int = 6
     EVIDENCE_FRESHNESS_DAYS: int = 60  # Prioritize within this window for breaking news
 

@@ -62,7 +62,11 @@ class VerificationPipeline:
         self._response_cache = TTLCache(ttl_seconds=300.0, max_entries=128)
 
     async def verify(self, request: VerificationRequest, db=None) -> VerificationResponse:
-        cache_key = f"url:{request.url}" if request.url else f"text:{(request.text or '').strip()}"
+        if request.url:
+            cache_key = f"url:{request.url.strip()}"
+        else:
+            normalized_text = re.sub(r"\s+", " ", (request.text or "").strip()).lower()
+            cache_key = f"text:{normalized_text}"
         cached_response = self._response_cache.get(cache_key)
         if cached_response is not None:
             return cached_response.model_copy(deep=True)
@@ -175,10 +179,11 @@ class VerificationPipeline:
         raw_articles = []
         failed_providers = []
 
+        search_timeout = settings.SEARCH_STAGE_TIMEOUT_SECONDS
         newsapi_res, serpapi_res, web_res = await asyncio.gather(
-            asyncio.wait_for(self.newsapi_service.search(search_queries), timeout=14.0),
-            asyncio.wait_for(self.serpapi_service.search_google_news(search_queries), timeout=14.0),
-            asyncio.wait_for(self.web_scraper_service.search_web(search_queries), timeout=14.0),
+            asyncio.wait_for(self.newsapi_service.search(search_queries), timeout=search_timeout),
+            asyncio.wait_for(self.serpapi_service.search_google_news(search_queries), timeout=search_timeout),
+            asyncio.wait_for(self.web_scraper_service.search_web(search_queries), timeout=search_timeout),
             return_exceptions=True
         )
 
@@ -236,7 +241,7 @@ class VerificationPipeline:
                     claim_text=claim_info.primary_claim,
                     entities=claim_info.entities,
                 ),
-                timeout=12.0,
+                timeout=settings.SCRAPE_STAGE_TIMEOUT_SECONDS + 2.0,
             )
             scrape_status = "COMPLETED" if settings.WEB_SCRAPING_ENABLED else "SKIPPED"
         except Exception as exc:

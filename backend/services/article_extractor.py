@@ -204,32 +204,51 @@ class ArticleExtractor:
         raise ArticleExtractionError("The article could not be opened. Try pasting the claim text instead.")
 
     async def _download_async(self, url: str, client: httpx.AsyncClient) -> tuple[str, bytes]:
-        """Async HTTPX fetch with per-hop SSRF validation and bounded response size."""
+        """Async HTTPX streaming fetch with per-hop SSRF validation, loop guard, and bounded size."""
         current_url = url
+        seen_urls: set[str] = set()
         for _ in range(MAX_REDIRECTS + 1):
+            if current_url in seen_urls:
+                raise ArticleExtractionError("The article redirected in a loop. Try pasting the claim text instead.")
+            seen_urls.add(current_url)
             parsed, _, _ = await run_in_threadpool(self._public_destination, current_url)
-            response = await client.get(
+            async with client.stream(
+                "GET",
                 parsed.geturl(),
                 headers=_BROWSER_NAV_HEADERS,
                 follow_redirects=False,
-            )
-            if response.is_redirect:
-                location = response.headers.get("location")
-                if location:
-                    current_url = urljoin(parsed.geturl(), location)
-                    continue
-            if not 200 <= response.status_code < 300:
-                if response.status_code in (401, 403, 429):
-                    raise ArticleExtractionError(
-                        "The article could not be opened. Try pasting the claim text instead.",
-                        details={"http_status": response.status_code},
-                    )
-                break
-            content_type = response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
-            if content_type not in ("text/html", "application/xhtml+xml"):
-                break
-            content = response.content[:MAX_ARTICLE_BYTES]
-            return parsed.geturl(), content
+            ) as response:
+                if response.is_redirect:
+                    location = response.headers.get("location")
+                    if location:
+                        current_url = urljoin(parsed.geturl(), location)
+                        continue
+                if not 200 <= response.status_code < 300:
+                    if response.status_code in (401, 403, 429):
+                        raise ArticleExtractionError(
+                            "The article could not be opened. Try pasting the claim text instead.",
+                            details={"http_status": response.status_code},
+                        )
+                    break
+                content_type = response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+                if content_type not in ("text/html", "application/xhtml+xml"):
+                    break
+                content_length = response.headers.get("content-length")
+                if content_length and content_length.isdigit() and int(content_length) > MAX_ARTICLE_BYTES:
+                    break
+                chunks: list[bytes] = []
+                total = 0
+                async for chunk in response.aiter_bytes():
+                    if not chunk:
+                        continue
+                    remaining = MAX_ARTICLE_BYTES - total
+                    if remaining <= 0:
+                        break
+                    chunks.append(chunk[:remaining])
+                    total += min(len(chunk), remaining)
+                    if total >= MAX_ARTICLE_BYTES:
+                        break
+                return parsed.geturl(), b"".join(chunks)
         raise ArticleExtractionError("The article could not be opened. Try pasting the claim text instead.")
 
     def _parse_html(self, final_url: str, data: bytes) -> Optional[ExtractedArticle]:
@@ -359,7 +378,13 @@ class ArticleExtractor:
             return fc_article
         raise ArticleExtractionError("Readable article text could not be extracted. Try pasting the claim text instead.")
 
-    async def extract_async(self, url: str, client: Optional[httpx.AsyncClient] = None) -> ExtractedArticle:
+    async def extract_async(
+        self,
+        url: str,
+        client: Optional[httpx.AsyncClient] = None,
+        *,
+        allow_firecrawl: bool = True,
+    ) -> ExtractedArticle:
         """Non-blocking async extraction sharing an HTTPX client pool."""
         clean_url = url.strip()
         owns_client = client is None
@@ -368,25 +393,27 @@ class ArticleExtractor:
             try:
                 final_url, data = await self._download_async(clean_url, active_client)
             except ArticleExtractionError as exc:
-                if exc.details.get("http_status"):
+                if allow_firecrawl and exc.details.get("http_status"):
                     fc_article = await run_in_threadpool(self._try_firecrawl, clean_url)
                     if fc_article is not None:
                         return fc_article
                 raise
             except (httpx.HTTPError, OSError) as exc:
                 logger.info("Async article download failed (%s)", type(exc).__name__)
-                fc_article = await run_in_threadpool(self._try_firecrawl, clean_url)
-                if fc_article is not None:
-                    return fc_article
+                if allow_firecrawl:
+                    fc_article = await run_in_threadpool(self._try_firecrawl, clean_url)
+                    if fc_article is not None:
+                        return fc_article
                 raise ArticleExtractionError("The article could not be reached. Try pasting the claim text instead.") from exc
 
             parsed = await run_in_threadpool(self._parse_html, final_url, data)
             if parsed is not None:
                 return parsed
 
-            fc_article = await run_in_threadpool(self._try_firecrawl, clean_url)
-            if fc_article is not None:
-                return fc_article
+            if allow_firecrawl:
+                fc_article = await run_in_threadpool(self._try_firecrawl, clean_url)
+                if fc_article is not None:
+                    return fc_article
             raise ArticleExtractionError("Readable article text could not be extracted. Try pasting the claim text instead.")
         finally:
             if owns_client:

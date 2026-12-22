@@ -77,7 +77,8 @@ class EvidenceAnalyzer:
             res = self.groq_service.generate_json(
                 system_prompt=system_prompt,
                 user_prompt=user_prompt,
-                temperature=0.05
+                temperature=0.05,
+                max_tokens=1000,
             )
             evals = res.get("evaluations", [])
             if isinstance(evals, list):

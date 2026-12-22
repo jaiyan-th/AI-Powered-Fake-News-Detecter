@@ -43,7 +43,8 @@ class ClaimExtractor:
             result = self.groq_service.generate_json(
                 system_prompt=system_prompt,
                 user_prompt=user_prompt,
-                temperature=0.05
+                temperature=0.05,
+                max_tokens=450,
             )
 
             primary_claim = result.get("primary_claim", "").strip() or title or clean_text.split("\n")[0][:150]

@@ -107,10 +107,16 @@ class GroqService:
             raise LLMServiceError("Groq circuit breaker is open due to recent upstream failures.")
 
         candidates = self._model_candidates(model)
-        max_attempts = max(settings.GROQ_MAX_RETRIES, len(candidates))
+        max_attempts = max(1, min(max(1, settings.GROQ_MAX_RETRIES), len(candidates)))
+        deadline = time.monotonic() + max(settings.GROQ_TIMEOUT_SECONDS * 2, 10)
         last_error: Optional[Exception] = None
 
         for attempt in range(max_attempts):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0.5:
+                last_error = last_error or TimeoutError("Groq retry budget exhausted.")
+                break
+            call_timeout = max(2.0, min(float(settings.GROQ_TIMEOUT_SECONDS), remaining))
             selected_model = candidates[min(attempt, len(candidates) - 1)]
             try:
                 response = self.client.chat.completions.create(
@@ -122,7 +128,7 @@ class GroqService:
                     response_format={"type": "json_object"},
                     temperature=temperature,
                     max_tokens=max_tokens,
-                    timeout=settings.GROQ_TIMEOUT_SECONDS,
+                    timeout=call_timeout,
                 )
                 raw_content = response.choices[0].message.content or ""
                 parsed = _extract_json_object(raw_content)

@@ -48,7 +48,14 @@ class SlidingWindowRateLimiter:
         for k in stale:
             del self._buckets[k]
         if len(self._buckets) >= self._max_keys:
-            self._buckets.clear()
+            # Evict the oldest half of buckets rather than wiping all active limits.
+            by_recency = sorted(
+                self._buckets.items(),
+                key=lambda item: item[1][-1] if item[1] else 0.0,
+            )
+            drop_count = max(1, len(by_recency) // 2)
+            for k, _ in by_recency[:drop_count]:
+                del self._buckets[k]
 
 
 def client_ip_from_request(request: Request, trust_proxy: bool = False) -> str:

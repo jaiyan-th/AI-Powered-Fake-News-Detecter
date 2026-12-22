@@ -15,6 +15,7 @@ import httpx
 from bs4 import BeautifulSoup
 
 from backend.core.config import settings
+from backend.core.resilience import TTLCache
 
 logger = logging.getLogger("news_verification.rss_feed_service")
 
@@ -96,6 +97,7 @@ class RssFeedService:
     def __init__(self, registry: tuple[RssSource, ...] = VERIFIED_RSS_REGISTRY):
         self.registry = registry
         self.timeout = settings.REQUEST_TIMEOUT_SECONDS
+        self._feed_cache = TTLCache(ttl_seconds=settings.RSS_CACHE_TTL_SECONDS, max_entries=64)
 
     def is_configured(self) -> bool:
         return bool(settings.RSS_FEEDS_ENABLED)
@@ -184,10 +186,22 @@ class RssFeedService:
         return items
 
     async def _fetch_feed(self, client: httpx.AsyncClient, source: RssSource) -> List[Dict[str, Any]]:
+        cached = self._feed_cache.get(source.url)
+        if cached is not None:
+            return cached
         try:
-            resp = await client.get(source.url, headers=_BROWSER_HEADERS)
-            if resp.status_code == 200 and resp.content:
-                return self._parse_rss(resp.content, source)
+            async with client.stream("GET", source.url, headers=_BROWSER_HEADERS, follow_redirects=False) as resp:
+                if resp.status_code == 200:
+                    data = bytearray()
+                    async for chunk in resp.aiter_bytes():
+                        data.extend(chunk)
+                        if len(data) >= settings.MAX_SEARCH_RESPONSE_BYTES:
+                            break
+                    if data:
+                        parsed = self._parse_rss(bytes(data[: settings.MAX_SEARCH_RESPONSE_BYTES]), source)
+                        if parsed:
+                            self._feed_cache.set(source.url, parsed)
+                        return parsed
         except Exception as exc:
             logger.debug(f"RSS feed fetch failed for {source.key}: {exc}")
         return []

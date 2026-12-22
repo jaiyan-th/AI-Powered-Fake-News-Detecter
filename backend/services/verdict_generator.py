@@ -6,6 +6,7 @@ and generates concise evidence-grounded explanations.
 
 import logging
 from typing import List
+from urllib.parse import urlsplit
 from backend.services.groq_service import GroqService
 from backend.schemas.verification import (
     ClaimInfo, EvidenceSource, VerdictEnum, StanceEnum,
@@ -38,7 +39,13 @@ class VerdictGenerator:
         support_count = len(supporting)
         contradict_count = len(contradicting)
         neutral_count = len(neutral)
-        supporting_domains = {s.domain.lower().removeprefix("www.") for s in supporting if s.domain}
+        supporting_domains = set()
+        for s in supporting:
+            dom = (s.domain or "").strip().lower().removeprefix("www.")
+            if not dom and s.url:
+                dom = (urlsplit(s.url).hostname or "").lower().removeprefix("www.")
+            if dom:
+                supporting_domains.add(dom)
 
         evidence_summary = EvidenceSummary(
             supporting=support_count,
@@ -137,7 +144,8 @@ class VerdictGenerator:
             llm_result = self.groq_service.generate_json(
                 system_prompt=system_prompt,
                 user_prompt=user_prompt,
-                temperature=0.05
+                temperature=0.05,
+                max_tokens=800,
             )
 
             raw_verdict = str(llm_result.get("verdict", "UNVERIFIED")).upper().strip()
@@ -188,7 +196,8 @@ class VerdictGenerator:
         except Exception as e:
             logger.error(f"LLM verdict synthesis error: {e}. Building rule-based fallback response.")
 
-            # Rule-based fallback
+            # Rule-based fallback with transparent reason
+            fallback_reason = "Fallback rule synthesis applied because automated summary generation was unavailable."
             if len(supporting_domains) >= 2 and contradict_count == 0:
                 fallback_verdict = VerdictEnum.REAL
                 conf = 80
@@ -198,6 +207,11 @@ class VerdictGenerator:
             else:
                 fallback_verdict = VerdictEnum.UNVERIFIED
                 conf = 45
+                if support_count >= 1 and contradict_count == 0 and len(supporting_domains) < 2:
+                    fallback_reason = (
+                        "Supporting sources came from fewer than 2 distinct domains; "
+                        "additional independent confirmation is required before marking this claim Supported."
+                    )
 
             return VerificationResponse(
                 verdict=fallback_verdict,
@@ -205,11 +219,14 @@ class VerdictGenerator:
                 confidence_label="Verification Confidence",
                 claim=claim_info,
                 summary=f"Analysis concluded with {fallback_verdict.value} based on source agreement.",
-                explanation=f"Evaluated {total_sources} sources. Supporting: {support_count}, Contradicting: {contradict_count}, Neutral: {neutral_count}.",
+                explanation=(
+                    f"Evaluated {total_sources} sources ({len(supporting_domains)} distinct supporting domains). "
+                    f"Supporting: {support_count}, Contradicting: {contradict_count}, Neutral: {neutral_count}."
+                ),
                 evidence_summary=evidence_summary,
                 sources=analyzed_sources,
                 source_agreement_percentage=agreement_pct,
-                limitations=["Fallback rule synthesis applied."],
+                limitations=[fallback_reason],
                 pipeline_stages=pipeline_stages,
                 processing_time_ms=processing_time_ms
             )

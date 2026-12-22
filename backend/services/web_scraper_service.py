@@ -160,26 +160,41 @@ class WebScraperService:
 
     async def _fetch_ddg(self, client: httpx.AsyncClient, query: str) -> List[Dict[str, Any]]:
         try:
-            resp = await client.post(
+            async with client.stream(
+                "POST",
                 self.ddg_html_url,
                 data={"q": query, "kl": "wt-wt"},
                 headers={**_BROWSER_HEADERS, "Content-Type": "application/x-www-form-urlencoded"},
-            )
-            if resp.status_code == 200 and resp.text:
-                return self._parse_ddg_html(resp.text, query)[: settings.WEB_SEARCH_LIMIT]
+            ) as resp:
+                if resp.status_code == 200:
+                    data = bytearray()
+                    async for chunk in resp.aiter_bytes():
+                        data.extend(chunk)
+                        if len(data) >= settings.MAX_SEARCH_RESPONSE_BYTES:
+                            break
+                    if data:
+                        text = bytes(data[: settings.MAX_SEARCH_RESPONSE_BYTES]).decode(resp.encoding or "utf-8", errors="replace")
+                        return self._parse_ddg_html(text, query)[: settings.WEB_SEARCH_LIMIT]
         except Exception as exc:
             logger.debug(f"DuckDuckGo web search failed for '{query}': {exc}")
         return []
 
     async def _fetch_bing_news(self, client: httpx.AsyncClient, query: str) -> List[Dict[str, Any]]:
         try:
-            resp = await client.get(
+            async with client.stream(
+                "GET",
                 self.bing_news_rss_url,
                 params={"q": query, "format": "rss", "mkt": "en-US"},
                 headers=_BROWSER_HEADERS,
-            )
-            if resp.status_code == 200 and resp.content:
-                return self._parse_bing_news_rss(resp.content, query)
+            ) as resp:
+                if resp.status_code == 200:
+                    data = bytearray()
+                    async for chunk in resp.aiter_bytes():
+                        data.extend(chunk)
+                        if len(data) >= settings.MAX_SEARCH_RESPONSE_BYTES:
+                            break
+                    if data:
+                        return self._parse_bing_news_rss(bytes(data[: settings.MAX_SEARCH_RESPONSE_BYTES]), query)
         except Exception as exc:
             logger.debug(f"Bing News RSS search failed for '{query}': {exc}")
         return []
@@ -286,27 +301,26 @@ class WebScraperService:
             firecrawl_service=None,
         )
 
-        limits = httpx.Limits(max_connections=10, max_keepalive_connections=5)
+        limits = httpx.Limits(max_connections=12, max_keepalive_connections=6)
         async with httpx.AsyncClient(timeout=settings.SCRAPE_TIMEOUT_SECONDS, limits=limits) as client:
 
-            async def _scrape_one(idx: int, art: Dict[str, Any]) -> bool:
+            async def _scrape_one(art: Dict[str, Any]) -> bool:
                 url = art["url"]
                 domain = (urllib.parse.urlsplit(url).hostname or "unknown").lower()
                 domain_sem = domain_sems.setdefault(domain, asyncio.Semaphore(2))
-                extractor = self.article_extractor if idx < 3 else direct_only_extractor
 
                 async with global_sem:
                     async with domain_sem:
                         try:
-                            if inspect.iscoroutinefunction(getattr(extractor, "extract_async", None)):
+                            if inspect.iscoroutinefunction(getattr(direct_only_extractor, "extract_async", None)):
                                 extracted = await asyncio.wait_for(
-                                    extractor.extract_async(url, client=client),
-                                    timeout=settings.SCRAPE_TIMEOUT_SECONDS + 1.5,
+                                    direct_only_extractor.extract_async(url, client=client, allow_firecrawl=False),
+                                    timeout=settings.SCRAPE_TIMEOUT_SECONDS + 1.0,
                                 )
                             else:
                                 extracted = await asyncio.wait_for(
-                                    run_in_threadpool(extractor.extract, url),
-                                    timeout=settings.SCRAPE_TIMEOUT_SECONDS + 1.5,
+                                    run_in_threadpool(direct_only_extractor.extract, url),
+                                    timeout=settings.SCRAPE_TIMEOUT_SECONDS + 1.0,
                                 )
                             if extracted and len(extracted.content) > len(str(art.get("content") or "")):
                                 art["content"] = extracted.content[:4000]
@@ -324,11 +338,16 @@ class WebScraperService:
                             logger.debug(f"Online scrape enrichment skipped for {url}: {type(exc).__name__}")
                         return False
 
-            outcomes = await asyncio.gather(
-                *(_scrape_one(idx, art) for idx, art in enumerate(candidates)),
-                return_exceptions=True,
-            )
+            tasks = [asyncio.create_task(_scrape_one(art)) for art in candidates]
+            done, pending = await asyncio.wait(tasks, timeout=settings.SCRAPE_STAGE_TIMEOUT_SECONDS)
+            for task in pending:
+                task.cancel()
+            if pending:
+                await asyncio.gather(*pending, return_exceptions=True)
 
-        enriched_count = sum(1 for item in outcomes if item is True)
-        logger.info(f"Online web scraper enriched {enriched_count}/{len(candidates)} candidate articles with full text.")
+        enriched_count = sum(1 for task in done if not task.cancelled() and task.exception() is None and task.result() is True)
+        logger.info(
+            f"Online web scraper enriched {enriched_count}/{len(candidates)} candidate articles with full text "
+            f"({len(pending)} timed out within budget)."
+        )
         return articles

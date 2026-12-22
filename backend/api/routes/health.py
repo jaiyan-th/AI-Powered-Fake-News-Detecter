@@ -125,7 +125,7 @@ def check_system_health(
         },
         "rss_feeds": {
             "status": "operational" if rss_ok else "disabled",
-            "role": "Curated Indian Express RSS feeds",
+            "role": "Topic-aware curated RSS feeds (newsrooms, agencies, fact-checkers)",
         },
         "vector_search_engine": {
             "status": "operational" if vector_ok else "unavailable",
