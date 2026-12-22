@@ -5,14 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Verify With Me — cross-reference claims and article links against live news reporting before you share.">
   <title>Verify With Me | Check Before You Share</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235b4ef5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22s7-3.5 7-10V5l-7-3-7 3v7c0 6.5 7 10 7 10Z'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d94b1b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22s7-3.5 7-10V5l-7-3-7 3v7c0 6.5 7 10 7 10Z'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/tokens.css?v=2">
-  <link rel="stylesheet" href="/static/css/pages.css?v=6">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/tokens.css?v=3">
+  <link rel="stylesheet" href="/static/css/pages.css?v=7">
   <script src="/static/js/auth.js?v=2" defer></script>
   <script src="/static/js/reveal.js?v=1" defer></script>
+  <script src="/static/js/landing.js?v=1" defer></script>
 </head>
 <body class="landing-page">
   <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -21,7 +22,7 @@
     <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></symbol>
     <symbol id="icon-layers" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8Zm-10 9 10 5 10-5M2 16l10 5 10-5"/></symbol>
     <symbol id="icon-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 1 2.7 6.4M3 4v8h8m1-5v5l3 2"/></symbol>
-    <symbol id="icon-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="icon-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="icon-external" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></symbol>
   </svg>
 
@@ -35,14 +36,15 @@
       </a>
 
       <nav class="nav-links" aria-label="Primary">
-        <a href="#pipeline">How it works</a>
-        <a href="#capabilities">Why Verify With Me</a>
+        <a href="#tour" class="is-active">Features</a>
+        <a href="#why">Why Verify</a>
+        <a href="#faq">FAQ</a>
         <a href="/docs">API Docs</a>
       </nav>
 
       <div class="nav-actions" id="nav-guest">
-        <a class="outline" href="/signin">Sign in</a>
-        <a class="primary" href="/signup">Sign up</a>
+        <a class="quiet" href="/signin">Sign in</a>
+        <a class="primary" href="/signup">Get started</a>
       </div>
 
       <div class="nav-actions" id="nav-user" hidden>
@@ -54,16 +56,17 @@
   </header>
 
   <main id="main">
+    <!-- Spacious Two-Column Hero -->
     <section class="hero-section" aria-labelledby="hero-title">
       <div class="container hero-stage">
         <div class="hero-content reveal">
-          <span class="eyebrow">Signal Studio · Fact-Checking Instrument</span>
+          <span class="eyebrow">Evidence-grounded fact-checking</span>
           <h1 id="hero-title">
-            Check before
-            <span class="accent-line">you share.</span>
+            Check the story<br>
+            before you <span class="orange-underline">share.</span>
           </h1>
           <p class="hero-lead">
-            Paste a headline, claim, or article URL. Verify With Me traces it across live news reporting and surfaces the exact articles behind the verdict.
+            Paste a headline, claim, or public article URL. Verify With Me compares live news reporting and lays out the exact sources behind every verdict—calmly, clearly, and without guesswork.
           </p>
           <div class="hero-cta">
             <a class="primary lg" href="/signup">
@@ -73,163 +76,229 @@
             <a class="outline lg" href="/app">Try as guest</a>
             <a class="quiet lg" href="/signin">Sign in</a>
           </div>
-          <ul class="hero-trust" aria-label="Highlights">
-            <li><svg class="icon" aria-hidden="true"><use href="#icon-check"/></svg> Plain-language verdict</li>
-            <li><svg class="icon" aria-hidden="true"><use href="#icon-check"/></svg> Linked source excerpts</li>
-            <li><svg class="icon" aria-hidden="true"><use href="#icon-check"/></svg> Saved check history</li>
-          </ul>
         </div>
 
-        <aside class="signal-stage" aria-label="Demo illustration showing how a claim connects to news sources and a verdict">
-          <div class="signal-stage-head">
-            <span>Claim → Evidence → Verdict</span>
-            <span class="demo-pill">Demo illustration</span>
+        <!-- Layered Product Mockup (explicitly labeled Demo preview) -->
+        <aside class="hero-mockup reveal reveal-delay-2" aria-label="Demo preview of a verification report card">
+          <div class="mockup-back" aria-hidden="true"></div>
+          <div class="mockup-main">
+            <div class="mockup-top">
+              <span class="mockup-label">Verification Report</span>
+              <span class="demo-chip">Demo preview</span>
+            </div>
+            <div class="mockup-claim">
+              <small>Submitted claim (sample layout)</small>
+              <p>A headline or article link appears here alongside its evaluated verdict.</p>
+            </div>
+            <div class="mockup-sources">
+              <div class="mockup-row">
+                <strong>Source A · Newsroom</strong>
+                <span class="badge" data-kind="SUPPORT">Supports</span>
+              </div>
+              <div class="mockup-row">
+                <strong>Source B · Wire report</strong>
+                <span class="badge" data-kind="NEUTRAL">Context</span>
+              </div>
+              <div class="mockup-row">
+                <strong>Source C · Fact-check</strong>
+                <span class="badge" data-kind="CONTRADICT">Contradicts</span>
+              </div>
+            </div>
           </div>
-          <svg class="signal-diagram" viewBox="0 0 460 320" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Layered schematic showing a claim connected by fine lines to three sample source fragments and synthesized into a verdict summary">
-            <!-- Fine-line evidence threads -->
-            <path class="thread-draw" d="M136 78 C178 78 178 46 216 46" stroke="#34d399" stroke-width="1.6"/>
-            <path class="thread-draw t2" d="M136 78 H216" stroke="#8b82ff" stroke-width="1.6"/>
-            <path class="thread-draw t3" d="M136 78 C178 78 178 182 216 182" stroke="#f87171" stroke-width="1.4" stroke-dasharray="5 4"/>
-            <path class="thread-draw t4" d="M332 76 V236 C332 256 320 264 298 264 H258" stroke="#8b82ff" stroke-width="1.5"/>
-            <path class="thread-draw t4" d="M136 108 V264 H158" stroke="rgba(255,255,255,0.22)" stroke-width="1.2" stroke-dasharray="3 4"/>
-
-            <!-- Input Claim Fragment -->
-            <g class="frag-enter f1">
-              <rect x="8" y="34" width="128" height="88" rx="11" fill="#172038" stroke="rgba(255,255,255,0.22)" stroke-width="1.2"/>
-              <text x="22" y="55" font-family="ui-monospace, monospace" font-size="8.5" font-weight="700" fill="#a6b1c8">01 · INPUT CLAIM</text>
-              <rect x="22" y="68" width="96" height="6" rx="3" fill="#f3f1ec"/>
-              <rect x="22" y="80" width="84" height="5" rx="2.5" fill="rgba(255,255,255,0.45)"/>
-              <rect x="22" y="92" width="60" height="5" rx="2.5" fill="rgba(255,255,255,0.28)"/>
-              <rect x="22" y="106" width="44" height="6" rx="3" fill="#5b4ef5"/>
-            </g>
-
-            <!-- Source Fragment 1: Supports -->
-            <g class="frag-enter f2">
-              <rect x="216" y="18" width="234" height="56" rx="10" fill="#141d33" stroke="rgba(52,211,153,0.45)" stroke-width="1.2"/>
-              <circle cx="234" cy="36" r="5" fill="#34d399"/>
-              <text x="246" y="39" font-family="ui-monospace, monospace" font-size="8.5" font-weight="700" fill="#34d399">SUPPORTS · SOURCE A</text>
-              <rect x="228" y="50" width="166" height="5" rx="2.5" fill="rgba(255,255,255,0.68)"/>
-              <rect x="228" y="60" width="118" height="4" rx="2" fill="rgba(255,255,255,0.3)"/>
-            </g>
-
-            <!-- Source Fragment 2: Context -->
-            <g class="frag-enter f3">
-              <rect x="216" y="86" width="234" height="56" rx="10" fill="#141d33" stroke="rgba(139,130,255,0.45)" stroke-width="1.2"/>
-              <circle cx="234" cy="104" r="5" fill="#8b82ff"/>
-              <text x="246" y="107" font-family="ui-monospace, monospace" font-size="8.5" font-weight="700" fill="#c4bfff">CONTEXT · SOURCE B</text>
-              <rect x="228" y="118" width="184" height="5" rx="2.5" fill="rgba(255,255,255,0.68)"/>
-              <rect x="228" y="128" width="142" height="4" rx="2" fill="rgba(255,255,255,0.3)"/>
-            </g>
-
-            <!-- Source Fragment 3: Contradicts -->
-            <g class="frag-enter f4">
-              <rect x="216" y="154" width="234" height="56" rx="10" fill="#141d33" stroke="rgba(248,113,113,0.42)" stroke-width="1.2"/>
-              <circle cx="234" cy="172" r="5" fill="#f87171"/>
-              <text x="246" y="175" font-family="ui-monospace, monospace" font-size="8.5" font-weight="700" fill="#fca5a5">CONTRADICTS · SOURCE C</text>
-              <rect x="228" y="186" width="150" height="5" rx="2.5" fill="rgba(255,255,255,0.68)"/>
-              <rect x="228" y="196" width="104" height="4" rx="2" fill="rgba(255,255,255,0.3)"/>
-            </g>
-
-            <!-- Synthesized Verdict Card -->
-            <g class="frag-enter f5">
-              <rect x="8" y="232" width="250" height="72" rx="12" fill="#f5f3ee" stroke="#c9c3fb" stroke-width="1.4"/>
-              <rect x="22" y="248" width="96" height="19" rx="9.5" fill="#e6f7f0" stroke="#a7e3cb" stroke-width="1"/>
-              <circle cx="34" cy="257.5" r="3.5" fill="#067a52"/>
-              <text x="43" y="260.5" font-family="Plus Jakarta Sans, system-ui, sans-serif" font-size="8.5" font-weight="800" fill="#067a52">VERDICT VIEW</text>
-              <rect x="22" y="276" width="208" height="5.5" rx="2.75" fill="#0f172a"/>
-              <rect x="22" y="287" width="164" height="4.5" rx="2.25" fill="#64748b"/>
-              <text x="144" y="260.5" font-family="ui-monospace, monospace" font-size="8" font-weight="600" fill="#526075">LINKED PROOF</text>
-            </g>
-          </svg>
-          <div class="signal-stage-note">
-            <span><strong>Schematic only.</strong> Real reports display live retrieved articles and limitations.</span>
+          <div class="mockup-float" aria-hidden="true">
+            <span class="dot"></span>
+            <span>Every verdict links to real sources</span>
           </div>
         </aside>
       </div>
     </section>
 
-    <section class="pipeline-section" id="pipeline" aria-labelledby="pipeline-title">
-      <div class="container pipeline-layout">
-        <div class="pipeline-sticky" data-reveal>
-          <span class="section-kicker">How it works</span>
-          <h2 id="pipeline-title">From headline to linked proof.</h2>
-          <p>Four transparent steps so you can see where an answer came from instead of trusting a black box.</p>
-        </div>
-
-        <ol class="thread-timeline">
-          <li class="timeline-step" data-reveal>
-            <span class="timeline-node">01</span>
-            <div class="timeline-body">
-              <h3>Paste a claim or article link</h3>
-              <p>Type a headline, rumor, or sentence you saw online—or switch to Article URL to check a public news link.</p>
-            </div>
-          </li>
-          <li class="timeline-step" data-reveal>
-            <span class="timeline-node">02</span>
-            <div class="timeline-body">
-              <h3>Search today’s live reporting</h3>
-              <p>Verify With Me gathers relevant articles from current news coverage and checks what each outlet reports.</p>
-            </div>
-          </li>
-          <li class="timeline-step" data-reveal>
-            <span class="timeline-node">03</span>
-            <div class="timeline-body">
-              <h3>Compare supporting and conflicting views</h3>
-              <p>Sources are sorted by whether they support the claim, contradict it, or add useful background context.</p>
-            </div>
-          </li>
-          <li class="timeline-step" data-reveal>
-            <span class="timeline-node">04</span>
-            <div class="timeline-body">
-              <h3>Read the verdict and open the sources</h3>
-              <p>Review a plain-language summary, limitations when evidence is thin, and direct links to read the articles yourself.</p>
-            </div>
-          </li>
-        </ol>
-      </div>
-    </section>
-
-    <section class="capabilities-section" id="capabilities" aria-labelledby="capabilities-title">
+    <!-- Thin Divided Highlights Strip -->
+    <section class="highlights-strip" aria-label="Key product highlights">
       <div class="container">
-        <div class="section-intro" data-reveal>
-          <span class="section-kicker">Why Verify With Me</span>
-          <h2 id="capabilities-title">Built to show the work.</h2>
+        <ul class="highlights-grid">
+          <li>
+            <strong>Text or URL</strong>
+            <span>Check a headline or public article link</span>
+          </li>
+          <li>
+            <strong>4 clear labels</strong>
+            <span>Supported, Mixed, Unverified, or False</span>
+          </li>
+          <li>
+            <strong>Live reporting</strong>
+            <span>Cross-references current news coverage</span>
+          </li>
+          <li>
+            <strong>Guest or saved</strong>
+            <span>Try instantly or sign in to keep history</span>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Split Product Tour with Interactive Accordion Rows & Preview -->
+    <section class="section tour-section" id="tour" aria-labelledby="tour-title">
+      <div class="container">
+        <div class="section-centered" data-reveal>
+          <span class="section-kicker">Features</span>
+          <h2 id="tour-title">How every check unfolds</h2>
+          <p>Select a step to explore how Verify With Me moves from a pasted headline to an evidence-backed report.</p>
         </div>
 
-        <div class="studio-grid">
-          <article class="studio-panel is-ink" data-reveal>
+        <div class="tour-layout">
+          <div class="tour-accordion" role="region" aria-label="Product walkthrough steps">
+            <div class="tour-item is-active" data-step="1">
+              <button type="button" class="tour-trigger" aria-expanded="true" aria-controls="tour-panel-1">
+                <span class="tour-trigger-left">
+                  <span class="tour-num">01</span>
+                  <h3>Paste a claim or link</h3>
+                </span>
+                <svg class="icon tour-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg>
+              </button>
+              <div class="tour-panel" id="tour-panel-1">
+                Drop in a sentence, rumor, or public article URL. Not sure where to start? Load one of the built-in sample claims in the workspace.
+              </div>
+            </div>
+
+            <div class="tour-item" data-step="2">
+              <button type="button" class="tour-trigger" aria-expanded="false" aria-controls="tour-panel-2">
+                <span class="tour-trigger-left">
+                  <span class="tour-num">02</span>
+                  <h3>Search live reporting</h3>
+                </span>
+                <svg class="icon tour-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg>
+              </button>
+              <div class="tour-panel" id="tour-panel-2" hidden>
+                We search across current news sources and curated feeds, removing duplicate headlines so you see distinct reporting.
+              </div>
+            </div>
+
+            <div class="tour-item" data-step="3">
+              <button type="button" class="tour-trigger" aria-expanded="false" aria-controls="tour-panel-3">
+                <span class="tour-trigger-left">
+                  <span class="tour-num">03</span>
+                  <h3>Compare every perspective</h3>
+                </span>
+                <svg class="icon tour-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg>
+              </button>
+              <div class="tour-panel" id="tour-panel-3" hidden>
+                Retrieved articles are grouped by whether they support the claim, contradict it, or add useful background context.
+              </div>
+            </div>
+
+            <div class="tour-item" data-step="4">
+              <button type="button" class="tour-trigger" aria-expanded="false" aria-controls="tour-panel-4">
+                <span class="tour-trigger-left">
+                  <span class="tour-num">04</span>
+                  <h3>Read, save, and share</h3>
+                </span>
+                <svg class="icon tour-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg>
+              </button>
+              <div class="tour-panel" id="tour-panel-4" hidden>
+                Inspect the plain-language explanation, limitations, and direct source links—then copy, print, share, or revisit it in History.
+              </div>
+            </div>
+          </div>
+
+          <div class="tour-preview" id="tour-preview" aria-live="polite">
+            <div class="preview-card">
+              <span class="eyebrow">Step 01 · Input</span>
+              <h4>Start with a headline or a link</h4>
+              <p>Paste a short claim, a forwarded message, or a public news URL. Switch modes anytime without losing your place.</p>
+              <div class="preview-meta">
+                <span class="preview-pill">Claim text mode</span>
+                <span class="preview-pill">Article URL mode</span>
+                <span class="preview-pill">Built-in samples</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dark Chocolate Editorial Band + Staggered Cards -->
+    <section class="choc-band" id="why" aria-labelledby="why-title">
+      <div class="container">
+        <div class="section-centered" data-reveal>
+          <span class="section-kicker">Why Verify With Me</span>
+          <h2 id="why-title">Built for careful readers, not blind clicks.</h2>
+          <p>Every report shows its evidence openly so you stay in control of what you trust and share.</p>
+        </div>
+
+        <div class="stagger-grid">
+          <article class="stagger-card" data-reveal>
+            <span class="tile-icon"><svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg></span>
+            <h3>Fresh news, not stale lists</h3>
+            <p>We cross-reference live reporting as stories develop rather than relying solely on outdated rumor databases.</p>
+          </article>
+
+          <article class="stagger-card" data-reveal>
             <span class="tile-icon"><svg class="icon" aria-hidden="true"><use href="#icon-layers"/></svg></span>
-            <div>
-              <h3>Real proof, not just a label.</h3>
-              <p>Instead of stamping a headline “Real” or “Fake,” every report pairs its verdict with the actual news excerpts, dates when available, and direct source links.</p>
-            </div>
+            <h3>Proof alongside the label</h3>
+            <p>You never get just a “Fake” or “Real” stamp. Every verdict comes with excerpts, limitations, and clickable articles.</p>
           </article>
 
-          <article class="studio-panel is-light" data-reveal>
-            <span class="tile-icon violet"><svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg></span>
-            <div>
-              <h3>Fresh reporting, not stale guesses.</h3>
-              <p>We cross-reference live news stories instead of relying solely on static lists.</p>
-            </div>
-          </article>
-
-          <article class="studio-panel is-light" data-reveal>
-            <span class="tile-icon mint"><svg class="icon" aria-hidden="true"><use href="#icon-history"/></svg></span>
-            <div>
-              <h3>Saved checks when you sign in.</h3>
-              <p>Try quickly as a guest, or create a free account to keep a searchable history of past reports.</p>
-            </div>
+          <article class="stagger-card" data-reveal>
+            <span class="tile-icon"><svg class="icon" aria-hidden="true"><use href="#icon-history"/></svg></span>
+            <h3>Your checks, organized</h3>
+            <p>Verify quickly as a guest, or sign in to keep a searchable personal log you can revisit or clear anytime.</p>
           </article>
         </div>
       </div>
     </section>
 
+    <!-- FAQ Section — Centered Heading, Category Pills, Bordered Expanding Rows -->
+    <section class="section faq-section" id="faq" aria-labelledby="faq-title">
+      <div class="container">
+        <div class="section-centered" data-reveal>
+          <span class="section-kicker">FAQ</span>
+          <h2 id="faq-title">Questions, answered plainly</h2>
+          <p>Everything you need to know about how Verify With Me checks claims and handles your history.</p>
+        </div>
+
+        <div class="faq-pills" role="group" aria-label="Filter FAQ by category">
+          <button type="button" class="faq-pill is-active" data-category="all" aria-pressed="true">All</button>
+          <button type="button" class="faq-pill" data-category="verification" aria-pressed="false">Verification</button>
+          <button type="button" class="faq-pill" data-category="privacy" aria-pressed="false">Guest &amp; History</button>
+        </div>
+
+        <div class="faq-list">
+          <details class="faq-item" data-category="verification">
+            <summary>Can I check both headlines and article links?</summary>
+            <div class="faq-answer">Yes. Use <strong>Claim text</strong> to paste a sentence, rumor, or headline, or switch to <strong>Article URL</strong> to check a public news link. If a publisher blocks automatic reading, paste the headline as Claim text instead.</div>
+          </details>
+
+          <details class="faq-item" data-category="verification">
+            <summary>Why might a claim come back as Unverified?</summary>
+            <div class="faq-answer">If live reporting does not contain enough direct, independent sources to clearly confirm or refute a claim, Verify With Me labels it <strong>Unverified</strong> instead of guessing.</div>
+          </details>
+
+          <details class="faq-item" data-category="verification">
+            <summary>Should I rely on the verdict without reading the sources?</summary>
+            <div class="faq-answer">No—every report includes direct links and quoted snippets precisely so you can inspect the reporting yourself, especially for breaking or complex news.</div>
+          </details>
+
+          <details class="faq-item" data-category="privacy">
+            <summary>Do I need an account to try Verify With Me?</summary>
+            <div class="faq-answer">No. You can open the workspace as a guest immediately. Guest checks are not saved to History once you leave the page.</div>
+          </details>
+
+          <details class="faq-item" data-category="privacy">
+            <summary>What happens when I sign in?</summary>
+            <div class="faq-answer">Every claim you check while signed in is saved automatically to your personal <strong>History</strong>, where you can search, filter by verdict, reopen reports, or clear your history anytime.</div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- Closing CTA -->
     <section class="cta-section" aria-labelledby="cta-title">
       <div class="container">
         <div class="cta-banner" data-reveal>
           <div>
-            <h2 id="cta-title">Stop guessing. Start <span>verifying.</span></h2>
-            <p>Create a free account to save your history, or jump straight into the workspace as a guest.</p>
+            <h2 id="cta-title">Ready to check your first claim?</h2>
+            <p>Create a free account to save your reports, or open the workspace directly as a guest.</p>
           </div>
           <div class="cta-actions">
             <a class="primary lg" href="/signup">Create free account</a>
