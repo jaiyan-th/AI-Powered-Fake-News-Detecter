@@ -34,10 +34,17 @@ function element(tag, value, className) {
     return node;
 }
 
-function message(id, value = '') {
+function message(id, value = '', showRetry = false) {
     const node = byId(id);
     if (!node) return;
     node.textContent = value;
+    if (id === 'verify-error') {
+        const wrap = byId('verify-error-wrap');
+        const retryBtn = byId('verify-retry');
+        if (wrap) wrap.hidden = !value;
+        if (retryBtn) retryBtn.hidden = !value || !showRetry;
+        return;
+    }
     node.hidden = !value;
 }
 
@@ -53,6 +60,8 @@ function setSession(accessToken, profile) {
     if (token) sessionStorage.setItem('verifynews-token', token);
     else sessionStorage.removeItem('verifynews-token');
     byId('account-button-label').textContent = user ? (user.full_name || 'Account') : 'Sign in';
+    const guestNote = byId('workspace-guest-note');
+    if (guestNote) guestNote.hidden = Boolean(user);
     if (activePage === 'history') renderHistoryPage();
 }
 
@@ -130,6 +139,12 @@ function selectMode(value) {
     byId('mode-url').setAttribute('aria-pressed', !isText);
     byId('text-field').hidden = !isText;
     byId('url-field').hidden = isText;
+    const helper = byId('mode-helper');
+    if (helper) {
+        helper.textContent = isText
+            ? 'Checking claim text — paste a single headline or statement.'
+            : 'Checking article URL — paste a public HTTP or HTTPS news link.';
+    }
     message('verify-error');
     (isText ? textInput : urlInput).focus();
 }
@@ -319,31 +334,51 @@ async function verify(event) {
     if (skeleton) skeleton.hidden = false;
     byId('report').hidden = true;
     const stageNodes = [...document.querySelectorAll('#pipeline-steps li')];
+    const stageMessages = [
+        'Reading your claim…',
+        'Searching live news reporting…',
+        'Comparing supporting and conflicting sources…',
+        'Writing your evidence summary…'
+    ];
     let stage = 1;
+    let elapsedSec = 0;
+    const elapsedEl = byId('progress-elapsed');
+    const statusTextEl = byId('progress-status-text');
+    if (elapsedEl) elapsedEl.textContent = '0s';
     const setStage = (current) => {
         stageNodes.forEach((node) => {
             const s = Number(node.dataset.stage);
             node.classList.toggle('is-done', s < current);
             node.classList.toggle('is-active', s === current);
         });
+        if (statusTextEl && stageMessages[current - 1]) {
+            statusTextEl.textContent = stageMessages[current - 1];
+        }
     };
     setStage(stage);
+    const elapsedTimer = setInterval(() => {
+        elapsedSec += 1;
+        if (elapsedEl) elapsedEl.textContent = elapsedSec + 's';
+        if (elapsedSec >= 18 && statusTextEl) {
+            statusTextEl.textContent = 'Still checking live sources — this can take a moment…';
+        }
+    }, 1000);
     const stageTimer = setInterval(() => {
         if (stage < stageNodes.length) {
             stage += 1;
             setStage(stage);
         }
-    }, 1200);
+    }, 1800);
     try {
         renderReport(await api('/verify', { method: 'POST', body: { [mode]: value } }));
     } catch (error) {
-        message('verify-error', error.message);
+        message('verify-error', error.message, true);
     } finally {
         clearInterval(stageTimer);
+        clearInterval(elapsedTimer);
         button.disabled = false;
         byId('verify-label').textContent = 'Verify claim';
         byId('progress').hidden = true;
-        const skeleton = byId('report-skeleton');
         if (skeleton) skeleton.hidden = true;
     }
 }
@@ -550,6 +585,7 @@ textInput.addEventListener('keydown', (event) => {
     }
 });
 byId('verify-form').onsubmit = verify;
+byId('verify-retry')?.addEventListener('click', () => byId('verify-form').requestSubmit());
 byId('clear').onclick = () => {
     const input = mode === 'text' ? textInput : urlInput;
     input.value = '';
@@ -623,7 +659,8 @@ byId('print-report').onclick = () => window.print();
 document.querySelectorAll('.example').forEach((button) => {
     button.onclick = () => {
         selectMode('text');
-        textInput.value = button.querySelector('[data-claim]').textContent;
+        const raw = button.querySelector('[data-claim]')?.textContent || '';
+        textInput.value = raw.replace(/\s+/g, ' ').trim();
         updateCount();
         textInput.focus();
     };
