@@ -8,14 +8,15 @@
     content="Verify With Me History — browse, search, and manage your saved fact-checking reports.">
   <title>History | Verify With Me</title>
   <link rel="icon" type="image/svg+xml"
-    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2306b6d4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22s7-3.5 7-10V5l-7-3-7 3v7c0 6.5 7 10 7 10Z'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E">
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230f766e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22s7-3.5 7-10V5l-7-3-7 3v7c0 6.5 7 10 7 10Z'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/styles.css?v=18">
-  <script src="/static/js/history.js?v=2" defer></script>
+  <link rel="stylesheet" href="/static/css/tokens.css?v=1">
+  <link rel="stylesheet" href="/static/css/styles.css?v=19">
+  <script src="/static/js/history.js?v=3" defer></script>
 </head>
 
 <body class="chrome-history-page">
@@ -32,12 +33,15 @@
       <rect x="3" y="4" width="18" height="16" rx="2" />
       <path d="M9 4v16" />
     </symbol>
+    <symbol id="icon-menu" viewBox="0 0 24 24">
+      <path d="M4 7h16M4 12h16M4 17h16" />
+    </symbol>
     <symbol id="icon-all" viewBox="0 0 24 24">
       <path d="M3 12a9 9 0 1 1 2.7 6.4M3 4v8h8m1-5v5l3 2" />
     </symbol>
     <symbol id="icon-check" viewBox="0 0 24 24">
       <circle cx="12" cy="12" r="9" />
-      <path d="m9 12 2 2 4-4" />
+      <path d="m8.5 12.2 2.4 2.4 4.8-4.8" />
     </symbol>
     <symbol id="icon-alert" viewBox="0 0 24 24">
       <path d="M12 9v4m0 4h.01M10.3 3.9 2.8 17a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
@@ -55,24 +59,36 @@
     </symbol>
   </svg>
 
+  <a class="skip" href="#main">Skip to content</a>
+
+  <div class="sidebar-backdrop" id="history-backdrop" aria-hidden="true"></div>
+
   <header class="chrome-page-header">
-    <div class="chrome-search-wrap chrome-header-search">
-      <svg class="icon" aria-hidden="true">
-        <use href="#icon-search" />
-      </svg>
-      <input type="search" id="history-search" placeholder="Search verification history…"
-        aria-label="Search verification history" autocomplete="off">
+    <div class="chrome-header-left">
+      <button type="button" class="quiet mobile-menu-btn" id="history-mobile-toggle" aria-expanded="false"
+        aria-controls="history-rail" aria-label="Open history filters menu">
+        <svg class="icon" aria-hidden="true">
+          <use href="#icon-menu" />
+        </svg>
+      </button>
+      <div class="chrome-search-wrap chrome-header-search">
+        <svg class="icon" aria-hidden="true">
+          <use href="#icon-search" />
+        </svg>
+        <input type="search" id="history-search" placeholder="Search verification history…"
+          aria-label="Search verification history" autocomplete="off">
+      </div>
     </div>
 
     <div class="chrome-header-right">
       <select id="history-filter" aria-label="Filter by verdict">
         <option value="">All verdicts</option>
-        <option>REAL</option>
-        <option>FALSE</option>
-        <option>MISLEADING</option>
-        <option>UNVERIFIED</option>
+        <option value="REAL">Supported</option>
+        <option value="MISLEADING">Mixed / Misleading</option>
+        <option value="FALSE">False / Contradicted</option>
+        <option value="UNVERIFIED">Unverified</option>
       </select>
-      <button class="quiet danger" id="clear-history" type="button" disabled>Clear history</button>
+      <button class="quiet danger compact" id="clear-history" type="button" disabled>Clear history</button>
       <a class="outline compact" href="/app">
         <svg class="icon" aria-hidden="true">
           <use href="#icon-back" />
@@ -125,27 +141,49 @@
     </aside>
 
     <main class="chrome-page-main" id="main">
-      <div class="card history-auth-prompt" id="history-auth-prompt" hidden>
+      <div class="history-intro">
+        <h1>Verification history</h1>
+        <p>Search, filter, and reopen past fact-checking reports saved to your account.</p>
+      </div>
+
+      <div class="card history-auth-prompt reveal" id="history-auth-prompt" hidden>
+        <span class="tile-icon blue"><svg class="icon" aria-hidden="true"><use href="#icon-shield" /></svg></span>
         <h2>Sign in to view your verification history</h2>
         <p class="muted">Every claim you verify while signed in is saved automatically so you can search, revisit, and
           share it anytime.</p>
         <div class="actions">
           <a class="primary" href="/signin">Sign in</a>
           <a class="outline" href="/signup">Create free account</a>
+          <a class="quiet" href="/app">Continue as guest</a>
         </div>
       </div>
 
       <div id="history-panel" hidden>
-        <p id="history-status" role="status"></p>
+        <p id="history-status" role="status" aria-live="polite"></p>
         <div class="chrome-history-groups" id="history-list"></div>
         <div class="actions pagination" id="pagination" hidden>
-          <button class="outline" id="previous-page" type="button">Previous</button>
+          <button class="outline compact" id="previous-page" type="button">Previous</button>
           <span id="history-page"></span>
-          <button class="outline" id="next-page" type="button">Next</button>
+          <button class="outline compact" id="next-page" type="button">Next</button>
         </div>
       </div>
     </main>
   </div>
+
+  <!-- Accessible destructive confirmation dialog -->
+  <dialog id="confirm-dialog" aria-labelledby="confirm-heading" aria-describedby="confirm-message">
+    <div class="dialog-heading">
+      <h2 id="confirm-heading">Confirm deletion</h2>
+      <button class="quiet" type="button" id="confirm-close" aria-label="Close confirmation dialog">✕</button>
+    </div>
+    <div class="dialog-body">
+      <p id="confirm-message" class="muted"></p>
+    </div>
+    <div class="dialog-actions">
+      <button class="outline" type="button" id="confirm-cancel">Cancel</button>
+      <button class="danger-btn" type="button" id="confirm-accept">Delete</button>
+    </div>
+  </dialog>
 </body>
 
 </html>

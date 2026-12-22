@@ -5,12 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Sign in to Verify With Me to access your saved fact-checking reports and verification history.">
   <title>Sign in | Verify With Me</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2306b6d4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22s7-3.5 7-10V5l-7-3-7 3v7c0 6.5 7 10 7 10Z'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230f766e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22s7-3.5 7-10V5l-7-3-7 3v7c0 6.5 7 10 7 10Z'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/pages.css?v=4">
-  <script src="/static/js/auth.js" defer></script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/tokens.css?v=1">
+  <link rel="stylesheet" href="/static/css/pages.css?v=5">
+  <script src="/static/js/auth.js?v=2" defer></script>
 </head>
 <body class="auth-page">
   <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -26,23 +27,27 @@
       <div class="auth-aside-top">
         <a class="brand" href="/" aria-label="Verify With Me home">
           <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg></span>
-          Verify <span>With Me</span>
+          <span>Verify <span class="brand-accent">With Me</span></span>
         </a>
         <a class="quiet back-link" href="/">
           <svg class="icon" aria-hidden="true"><use href="#icon-arrow-left"/></svg>
-          Back to home
+          Home
         </a>
       </div>
 
       <div class="auth-aside-copy">
         <span class="eyebrow">Welcome back</span>
         <h2>Pick up where your fact-checking left off.</h2>
-        <p>Sign in to view your saved reports and protect yourself from misinformation.</p>
+        <p>Sign in to revisit your saved reports, filter past verdicts, and keep sources organized in one calm workspace.</p>
       </div>
 
-      <figure class="auth-illustration">
-        <img src="/static/images/truth-guardian.jpg" alt="Animated guardian with a blue shield deflecting fake news and protecting real verified stories" width="800" height="600">
-      </figure>
+      <div class="auth-motif">
+        <ul class="auth-principles">
+          <li><svg class="icon" aria-hidden="true"><use href="#icon-check"/></svg><span>Automatic history for every claim checked while signed in</span></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#icon-check"/></svg><span>Direct links to the original news reporting behind each verdict</span></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#icon-check"/></svg><span>One-click copy, print, and share for verification reports</span></li>
+        </ul>
+      </div>
 
       <p class="auth-aside-footer">
         Just want to test a claim? <a href="/app">Continue as guest</a>
@@ -53,12 +58,12 @@
       <div class="auth-mobile-nav">
         <a class="brand" href="/" aria-label="Verify With Me home">
           <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg></span>
-          Verify <span>With Me</span>
+          <span>Verify <span class="brand-accent">With Me</span></span>
         </a>
         <a class="quiet" href="/">Home</a>
       </div>
 
-      <section class="card auth-card" aria-labelledby="signin-heading">
+      <section class="card auth-card reveal" aria-labelledby="signin-heading">
         <div class="auth-header">
           <h1 id="signin-heading">Sign in</h1>
           <p>Enter your email and password to access your account.</p>
@@ -122,6 +127,10 @@
           New to Verify With Me? <a href="/signup">Create an account</a>
         </p>
       </section>
+
+      <p class="auth-guest-mobile">
+        Just want to test a claim? <a href="/app">&nbsp;Continue as guest</a>
+      </p>
     </main>
   </div>
 </body>

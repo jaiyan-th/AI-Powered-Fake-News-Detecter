@@ -177,9 +177,31 @@ function formatDate(value) {
     return Number.isNaN(date.getTime()) ? '' : dateFormat.format(date);
 }
 
+function iconSvg(symbolId, className = 'icon badge-icon') {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', className);
+    svg.setAttribute('aria-hidden', 'true');
+    const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    use.setAttribute('href', '#' + symbolId);
+    svg.appendChild(use);
+    return svg;
+}
+
+const badgeIconMap = {
+    REAL: 'icon-check-circle',
+    SUPPORT: 'icon-check-circle',
+    MISLEADING: 'icon-alert-triangle',
+    NEUTRAL: 'icon-info-circle',
+    FALSE: 'icon-x-circle',
+    CONTRADICT: 'icon-x-circle',
+    UNVERIFIED: 'icon-help-circle',
+};
+
 function badge(kind, label) {
-    const node = element('span', label, 'badge');
+    const node = element('span', '', 'badge has-icon');
     node.dataset.kind = kind;
+    const symbolId = badgeIconMap[kind] || 'icon-help-circle';
+    node.append(iconSvg(symbolId), document.createTextNode(label));
     return node;
 }
 
@@ -187,7 +209,11 @@ function renderReport(data) {
     report = data;
     const verdict = byId('verdict');
     verdict.dataset.kind = data.verdict;
-    verdict.textContent = verdictLabels[data.verdict] || data.verdict;
+    verdict.classList.add('has-icon');
+    verdict.replaceChildren(
+        iconSvg(badgeIconMap[data.verdict] || 'icon-help-circle'),
+        document.createTextNode(verdictLabels[data.verdict] || data.verdict)
+    );
     byId('confidence').textContent = data.confidence + '% verification confidence';
     byId('report-claim').textContent = data.claim.primary_claim;
     message('entities', data.claim.entities?.length ? 'Mentioned: ' + data.claim.entities.join(', ') : '');
@@ -220,8 +246,21 @@ function renderReport(data) {
     byId('limitations').open = false;
     byId('limitations-list').replaceChildren(...(data.limitations || []).map((item) => element('li', item)));
     byId('source-count').textContent = data.sources.length + (data.sources.length === 1 ? ' source' : ' sources');
-    byId('source-list').replaceChildren(...data.sources.map(renderSource));
-    if (!data.sources.length) byId('source-list').append(element('p', 'No matching sources were found.', 'muted'));
+    if (data.sources.length) {
+        byId('source-list').replaceChildren(...data.sources.map(renderSource));
+    } else {
+        const empty = element('div', '', 'empty-state');
+        const tile = element('span', '', 'tile-icon slate');
+        tile.append(iconSvg('icon-help-circle', 'icon'));
+        empty.append(
+            tile,
+            element('h3', 'No matching sources found'),
+            element('p', 'Live reporting did not return enough matching articles for this claim. Try rephrasing with key names, dates, or a shorter headline.')
+        );
+        byId('source-list').replaceChildren(empty);
+    }
+    const skeleton = byId('report-skeleton');
+    if (skeleton) skeleton.hidden = true;
     byId('report').hidden = false;
     byId('report-heading').focus();
 }
@@ -246,8 +285,8 @@ function renderSource(source) {
     card.append(
         badge(source.stance, stanceLabels[source.stance] || 'Provides context'),
         element('h3', source.title || 'Source article'),
-        element('p', attribution.join(' · ')),
-        element('p', source.evidence_snippet)
+        element('p', attribution.join(' · '), 'source-meta'),
+        element('p', source.evidence_snippet, 'source-snippet')
     );
     const url = publicWebUrl(source.url);
     if (url) {
@@ -276,6 +315,9 @@ async function verify(event) {
     button.disabled = true;
     byId('verify-label').textContent = 'Checking…';
     byId('progress').hidden = false;
+    const skeleton = byId('report-skeleton');
+    if (skeleton) skeleton.hidden = false;
+    byId('report').hidden = true;
     const stageNodes = [...document.querySelectorAll('#pipeline-steps li')];
     let stage = 1;
     const setStage = (current) => {
@@ -301,6 +343,8 @@ async function verify(event) {
         button.disabled = false;
         byId('verify-label').textContent = 'Verify claim';
         byId('progress').hidden = true;
+        const skeleton = byId('report-skeleton');
+        if (skeleton) skeleton.hidden = true;
     }
 }
 
@@ -586,12 +630,41 @@ document.querySelectorAll('.example').forEach((button) => {
 });
 
 document.querySelectorAll('.side-nav .nav-item[data-page]').forEach((button) => {
-    button.onclick = () => switchPage(button.dataset.page);
+    button.onclick = () => {
+        switchPage(button.dataset.page);
+        closeMobileSidebar();
+    };
 });
 
 document.querySelectorAll('[data-goto-page]').forEach((button) => {
     button.onclick = () => switchPage(button.dataset.gotoPage);
 });
+
+const mobileMenuToggle = byId('mobile-menu-toggle');
+const workspaceSidebar = byId('workspace-sidebar');
+const sidebarBackdrop = byId('sidebar-backdrop');
+
+function closeMobileSidebar() {
+    if (!workspaceSidebar) return;
+    workspaceSidebar.classList.remove('is-mobile-open');
+    sidebarBackdrop?.classList.remove('is-open');
+    mobileMenuToggle?.setAttribute('aria-expanded', 'false');
+}
+
+if (mobileMenuToggle && workspaceSidebar) {
+    mobileMenuToggle.addEventListener('click', () => {
+        const isOpen = workspaceSidebar.classList.toggle('is-mobile-open');
+        sidebarBackdrop?.classList.toggle('is-open', isOpen);
+        mobileMenuToggle.setAttribute('aria-expanded', String(isOpen));
+    });
+    sidebarBackdrop?.addEventListener('click', closeMobileSidebar);
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && workspaceSidebar.classList.contains('is-mobile-open')) {
+            closeMobileSidebar();
+            mobileMenuToggle.focus();
+        }
+    });
+}
 
 byId('account-button').onclick = () => openAccount(user ? 'profile' : 'login');
 byId('account-form').onsubmit = submitAccount;

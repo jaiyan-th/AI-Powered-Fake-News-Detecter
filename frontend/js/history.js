@@ -29,10 +29,63 @@ function message(id, text = '') {
     node.hidden = !text;
 }
 
+function iconSvg(symbolId, className = 'icon badge-icon') {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', className);
+    svg.setAttribute('aria-hidden', 'true');
+    const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    use.setAttribute('href', '#' + symbolId);
+    svg.appendChild(use);
+    return svg;
+}
+
+const badgeIconMap = {
+    REAL: 'icon-check',
+    MISLEADING: 'icon-alert',
+    FALSE: 'icon-x',
+    UNVERIFIED: 'icon-help',
+};
+
 function badge(kind, label) {
-    const node = element('span', label, 'badge');
+    const node = element('span', '', 'badge has-icon');
     node.dataset.kind = kind;
+    node.append(iconSvg(badgeIconMap[kind] || 'icon-help'), document.createTextNode(label));
     return node;
+}
+
+function askConfirm({ title = 'Confirm deletion', message: promptText, acceptLabel = 'Delete' }) {
+    const dialog = byId('confirm-dialog');
+    if (!dialog || typeof dialog.showModal !== 'function') {
+        return Promise.resolve(window.confirm(promptText));
+    }
+    byId('confirm-heading').textContent = title;
+    byId('confirm-message').textContent = promptText;
+    const acceptBtn = byId('confirm-accept');
+    const cancelBtn = byId('confirm-cancel');
+    const closeBtn = byId('confirm-close');
+    acceptBtn.textContent = acceptLabel;
+
+    return new Promise((resolve) => {
+        let settled = false;
+        const finish = (value) => {
+            if (settled) return;
+            settled = true;
+            acceptBtn.removeEventListener('click', onAccept);
+            cancelBtn.removeEventListener('click', onCancel);
+            closeBtn.removeEventListener('click', onCancel);
+            dialog.removeEventListener('cancel', onCancel);
+            if (dialog.open) dialog.close();
+            resolve(value);
+        };
+        const onAccept = () => finish(true);
+        const onCancel = () => finish(false);
+        acceptBtn.addEventListener('click', onAccept);
+        cancelBtn.addEventListener('click', onCancel);
+        closeBtn.addEventListener('click', onCancel);
+        dialog.addEventListener('cancel', onCancel);
+        dialog.showModal();
+        cancelBtn.focus();
+    });
 }
 
 async function api(path, { method = 'GET' } = {}) {
@@ -76,15 +129,45 @@ function formatDayHeading(value) {
 function renderHistoryList() {
     const list = byId('history-list');
     const query = (byId('history-search').value || '').trim().toLowerCase();
+    const verdictFilter = byId('history-filter').value;
     const filtered = query
         ? historyItems.filter((item) => (item.primary_claim || '').toLowerCase().includes(query))
         : historyItems;
 
-    message('history-status', filtered.length ? '' : (query ? 'No matching history entries found.' : 'No saved reports match this view.'));
     if (!filtered.length) {
-        list.replaceChildren();
+        message('history-status', '');
+        const empty = element('div', '', 'empty-state');
+        const tile = element('span', '', 'tile-icon slate');
+        tile.append(iconSvg(query || verdictFilter ? 'icon-search' : 'icon-all', 'icon'));
+        if (query || verdictFilter) {
+            empty.append(
+                tile,
+                element('h3', 'No matching history entries'),
+                element('p', 'Try a different search term or reset your active verdict filter.')
+            );
+            const resetBtn = element('button', 'Reset filters', 'outline compact');
+            resetBtn.type = 'button';
+            resetBtn.addEventListener('click', () => {
+                byId('history-search').value = '';
+                byId('history-filter').value = '';
+                document.querySelectorAll('.chrome-rail-tab').forEach((t) => t.classList.toggle('is-active', !t.dataset.verdict));
+                loadHistory(1);
+            });
+            empty.append(resetBtn);
+        } else {
+            empty.append(
+                tile,
+                element('h3', 'No saved checks yet'),
+                element('p', 'Claims you verify while signed in will appear here so you can revisit and share them.')
+            );
+            const cta = element('a', 'Open workspace', 'primary compact');
+            cta.href = '/app';
+            empty.append(cta);
+        }
+        list.replaceChildren(empty);
         return;
     }
+    message('history-status', '');
 
     const groups = new Map();
     for (const item of filtered) {
@@ -135,7 +218,14 @@ function renderHistoryItem(item) {
 async function loadHistory(page) {
     const request = ++historyRequest;
     const list = byId('history-list');
-    list.replaceChildren();
+    const skeletonWrap = element('div', '', 'card report-skeleton');
+    skeletonWrap.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < 3; i += 1) {
+        skeletonWrap.append(element('div', '', 'skeleton-block'));
+        skeletonWrap.lastChild.style.height = i === 0 ? '18px' : '42px';
+        skeletonWrap.lastChild.style.width = i === 0 ? '35%' : '100%';
+    }
+    list.replaceChildren(skeletonWrap);
     byId('pagination').hidden = true;
     byId('clear-history').disabled = true;
     message('history-status', 'Loading history…');
@@ -165,7 +255,13 @@ async function loadHistory(page) {
 }
 
 async function deleteHistory(path, prompt, button) {
-    if (!window.confirm(prompt)) return;
+    const isAll = path === '';
+    const confirmed = await askConfirm({
+        title: isAll ? 'Clear all history?' : 'Delete saved report?',
+        message: prompt,
+        acceptLabel: isAll ? 'Clear all history' : 'Delete report'
+    });
+    if (!confirmed) return;
     button.disabled = true;
     try {
         await api('/history' + path, { method: 'DELETE' });
@@ -229,16 +325,43 @@ byId('history-filter').addEventListener('change', () => {
     document.querySelectorAll('.chrome-rail-tab').forEach((t) => t.classList.toggle('is-active', (t.dataset.verdict || '') === val));
     loadHistory(1);
 });
+const mobileFilterToggle = byId('history-mobile-toggle');
+const historyRail = byId('history-rail');
+const historyBackdrop = byId('history-backdrop');
+
+function closeMobileRail() {
+    if (!historyRail) return;
+    historyRail.classList.remove('is-mobile-open');
+    historyBackdrop?.classList.remove('is-open');
+    mobileFilterToggle?.setAttribute('aria-expanded', 'false');
+}
+
+if (mobileFilterToggle && historyRail) {
+    mobileFilterToggle.addEventListener('click', () => {
+        const isOpen = historyRail.classList.toggle('is-mobile-open');
+        historyBackdrop?.classList.toggle('is-open', isOpen);
+        mobileFilterToggle.setAttribute('aria-expanded', String(isOpen));
+    });
+    historyBackdrop?.addEventListener('click', closeMobileRail);
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && historyRail.classList.contains('is-mobile-open')) {
+            closeMobileRail();
+            mobileFilterToggle.focus();
+        }
+    });
+}
+
 document.querySelectorAll('.chrome-rail-tab').forEach((tab) => {
     tab.addEventListener('click', () => {
         document.querySelectorAll('.chrome-rail-tab').forEach((t) => t.classList.toggle('is-active', t === tab));
         byId('history-filter').value = tab.dataset.verdict || '';
+        closeMobileRail();
         loadHistory(1);
     });
 });
 byId('previous-page').addEventListener('click', () => loadHistory(historyPage - 1));
 byId('next-page').addEventListener('click', () => loadHistory(historyPage + 1));
-byId('clear-history').addEventListener('click', () => deleteHistory('', 'Clear all saved verification history?', byId('clear-history')));
+byId('clear-history').addEventListener('click', () => deleteHistory('', 'This permanently deletes every saved verification report in your account. This action cannot be undone.', byId('clear-history')));
 
 initRailToggle();
 

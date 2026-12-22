@@ -3,14 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Verify With Me — AI-powered fact-checking that cross-references claims against live global reporting.">
+  <meta name="description" content="Verify With Me — fact-checking that cross-references claims and article links against live global reporting.">
   <title>Verify With Me | Check Before You Share</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2306b6d4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22s7-3.5 7-10V5l-7-3-7 3v7c0 6.5 7 10 7 10Z'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230f766e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22s7-3.5 7-10V5l-7-3-7 3v7c0 6.5 7 10 7 10Z'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Dancing+Script:wght@700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/pages.css?v=4">
-  <script src="/static/js/auth.js" defer></script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/tokens.css?v=1">
+  <link rel="stylesheet" href="/static/css/pages.css?v=5">
+  <script src="/static/js/auth.js?v=2" defer></script>
 </head>
 <body class="landing-page">
   <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -30,7 +31,7 @@
     <div class="container nav-inner">
       <a class="brand" href="/" aria-label="Verify With Me home">
         <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg></span>
-        Verify <span>With Me</span>
+        <span>Verify <span class="brand-accent">With Me</span></span>
       </a>
 
       <nav class="nav-links" aria-label="Primary">
@@ -53,18 +54,13 @@
   </header>
 
   <main id="main">
-    <section class="hero-section hero-globe" aria-labelledby="hero-title">
-      <div class="hero-globe-bg" aria-hidden="true"></div>
-      <div class="hero-radar" aria-hidden="true">
-        <span class="radar-ring"></span>
-        <span class="radar-ring delay"></span>
-      </div>
+    <section class="hero-section" aria-labelledby="hero-title">
       <div class="container hero-stage">
-        <div class="hero-content">
-          <span class="eyebrow">Real-Time Global Fact-Checking</span>
-          <h1 id="hero-title">Check before<br>you <span class="cursive-accent">share.</span></h1>
+        <div class="hero-content reveal">
+          <span class="eyebrow">Evidence-grounded fact-checking</span>
+          <h1 id="hero-title">Check before<br>you <em>share.</em></h1>
           <p class="hero-lead">
-            Cut through viral noise in seconds. Verify any headline or link against live global reporting.
+            Paste a headline, claim, or public article link. Verify With Me cross-references live news reporting and shows you the sources behind every verdict.
           </p>
           <div class="hero-cta">
             <a class="primary lg" href="/signup">
@@ -75,11 +71,71 @@
             <a class="quiet lg" href="/app">Try as guest →</a>
           </div>
           <ul class="hero-trust" aria-label="Highlights">
-            <li><svg class="icon" aria-hidden="true"><use href="#icon-check"/></svg> Fast, clear answers</li>
-            <li><svg class="icon" aria-hidden="true"><use href="#icon-check"/></svg> Real news sources</li>
-            <li><svg class="icon" aria-hidden="true"><use href="#icon-check"/></svg> Save your checks</li>
+            <li><svg class="icon" aria-hidden="true"><use href="#icon-check"/></svg> Clear verdict &amp; explanation</li>
+            <li><svg class="icon" aria-hidden="true"><use href="#icon-check"/></svg> Linked news sources</li>
+            <li><svg class="icon" aria-hidden="true"><use href="#icon-check"/></svg> Saved verification history</li>
           </ul>
         </div>
+
+        <aside class="evidence-motif reveal reveal-delay-2" aria-label="How evidence flows from claim to verdict">
+          <div class="motif-inner">
+            <div class="motif-header">
+              <span>Verification flow</span>
+              <span class="motif-tag">Schematic</span>
+            </div>
+            <svg class="motif-svg" viewBox="0 0 420 262" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Diagram connecting a claim or link to multiple news sources, comparison analysis, and an evidence-backed verdict">
+              <!-- Connector lines -->
+              <path d="M128 60 H164 C180 60 180 42 198 42 H214" stroke="#c8c1b3" stroke-width="1.5" stroke-dasharray="4 3"/>
+              <path d="M128 60 H214" stroke="#0f766e" stroke-width="1.6"/>
+              <path d="M128 60 H164 C180 60 180 128 198 128 H214" stroke="#c8c1b3" stroke-width="1.5" stroke-dasharray="4 3"/>
+
+              <path d="M394 42 H406 V206 H292" stroke="#dfdbd0" stroke-width="1.4"/>
+              <path d="M304 85 V180" stroke="#0f766e" stroke-width="1.5" stroke-dasharray="3 3"/>
+              <path d="M214 196 H172" stroke="#175cd3" stroke-width="1.6"/>
+
+              <!-- Node 1: Claim / Link -->
+              <rect x="8" y="28" width="120" height="64" rx="8" fill="#ffffff" stroke="#c8c1b3" stroke-width="1.2"/>
+              <rect x="20" y="42" width="38" height="6" rx="3" fill="#0f1f30"/>
+              <rect x="20" y="55" width="94" height="5" rx="2.5" fill="#d4cfc4"/>
+              <rect x="20" y="66" width="76" height="5" rx="2.5" fill="#dfdbd0"/>
+              <text x="20" y="84" font-family="DM Sans, system-ui, sans-serif" font-size="9" font-weight="600" fill="#526171">CLAIM OR URL</text>
+
+              <!-- Source cards -->
+              <rect x="214" y="18" width="180" height="44" rx="7" fill="#ffffff" stroke="#b6dec9" stroke-width="1.2"/>
+              <circle cx="230" cy="40" r="5" fill="#0e6945"/>
+              <rect x="244" y="32" width="108" height="5" rx="2.5" fill="#334354"/>
+              <rect x="244" y="43" width="78" height="4" rx="2" fill="#c8c1b3"/>
+              <text x="364" y="43" font-family="DM Sans, system-ui, sans-serif" font-size="8.5" font-weight="700" fill="#0e6945">SUP</text>
+
+              <rect x="214" y="70" width="180" height="44" rx="7" fill="#ffffff" stroke="#b8deda" stroke-width="1.2"/>
+              <circle cx="230" cy="92" r="5" fill="#0f766e"/>
+              <rect x="244" y="84" width="118" height="5" rx="2.5" fill="#334354"/>
+              <rect x="244" y="95" width="88" height="4" rx="2" fill="#c8c1b3"/>
+              <text x="364" y="95" font-family="DM Sans, system-ui, sans-serif" font-size="8.5" font-weight="700" fill="#0f766e">CTX</text>
+
+              <rect x="214" y="122" width="180" height="44" rx="7" fill="#ffffff" stroke="#eab5bc" stroke-width="1.2"/>
+              <circle cx="230" cy="144" r="5" fill="#a61e30"/>
+              <rect x="244" y="136" width="96" height="5" rx="2.5" fill="#334354"/>
+              <rect x="244" y="147" width="66" height="4" rx="2" fill="#c8c1b3"/>
+              <text x="364" y="147" font-family="DM Sans, system-ui, sans-serif" font-size="8.5" font-weight="700" fill="#a61e30">CON</text>
+
+              <!-- Node 3: Verdict dossier -->
+              <rect x="8" y="168" width="164" height="68" rx="8" fill="#0f1f30"/>
+              <rect x="22" y="183" width="68" height="16" rx="8" fill="#eaf6f0"/>
+              <text x="33" y="194" font-family="DM Sans, system-ui, sans-serif" font-size="8.5" font-weight="700" fill="#0e6945">VERDICT</text>
+              <rect x="22" y="208" width="132" height="5" rx="2.5" fill="#94a3b8"/>
+              <rect x="22" y="219" width="96" height="5" rx="2.5" fill="#64748b"/>
+
+              <!-- Evidence comparison badge -->
+              <rect x="214" y="182" width="180" height="44" rx="7" fill="#ecf3fd" stroke="#bfd4f6" stroke-width="1.2"/>
+              <text x="228" y="201" font-family="DM Sans, system-ui, sans-serif" font-size="9" font-weight="700" fill="#175cd3">COMPARE EVIDENCE</text>
+              <text x="228" y="215" font-family="DM Sans, system-ui, sans-serif" font-size="8.5" fill="#334354">Weighing stance &amp; reporting</text>
+            </svg>
+            <div class="motif-caption">
+              <span><strong>Every verdict links out</strong> so you can read the underlying reporting yourself.</span>
+            </div>
+          </div>
+        </aside>
       </div>
     </section>
 
@@ -87,41 +143,42 @@
       <div class="container">
         <div class="section-intro">
           <span class="section-kicker">How it works</span>
-          <h2 id="pipeline-title">Truth in four simple <span class="cursive-accent">steps</span></h2>
+          <h2 id="pipeline-title">Truth in four clear steps</h2>
+          <p>A transparent workflow designed to help you inspect the reporting behind a claim before passing it on.</p>
         </div>
 
         <ol class="pipeline-grid">
-          <li class="card step-card">
+          <li class="card step-card reveal reveal-delay-1">
             <div class="step-top">
-              <span class="tile-icon cyan"><svg class="icon" aria-hidden="true"><use href="#icon-scan"/></svg></span>
+              <span class="tile-icon blue"><svg class="icon" aria-hidden="true"><use href="#icon-scan"/></svg></span>
               <span class="step-num">01</span>
             </div>
             <h3>Paste a claim or link</h3>
             <p>Type a headline you saw online or paste the link to a news story.</p>
           </li>
-          <li class="card step-card">
+          <li class="card step-card reveal reveal-delay-2">
             <div class="step-top">
-              <span class="tile-icon lavender"><svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg></span>
+              <span class="tile-icon teal"><svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg></span>
               <span class="step-num">02</span>
             </div>
             <h3>Search today’s news</h3>
             <p>We look across trusted news websites to see what they are reporting.</p>
           </li>
-          <li class="card step-card">
+          <li class="card step-card reveal reveal-delay-3">
             <div class="step-top">
-              <span class="tile-icon mint"><svg class="icon" aria-hidden="true"><use href="#icon-layers"/></svg></span>
+              <span class="tile-icon slate"><svg class="icon" aria-hidden="true"><use href="#icon-layers"/></svg></span>
               <span class="step-num">03</span>
             </div>
             <h3>Compare the stories</h3>
             <p>We check which articles agree with the claim and which say it is false.</p>
           </li>
-          <li class="card step-card">
+          <li class="card step-card reveal reveal-delay-4">
             <div class="step-top">
-              <span class="tile-icon cyan"><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg></span>
+              <span class="tile-icon blue"><svg class="icon" aria-hidden="true"><use href="#icon-shield"/></svg></span>
               <span class="step-num">04</span>
             </div>
             <h3>Get a clear answer</h3>
-            <p>See if the story is true, false, or unclear, with links you can read yourself.</p>
+            <p>See if the story is supported, false, misleading, or unverified, with links you can read yourself.</p>
           </li>
         </ol>
       </div>
@@ -131,22 +188,22 @@
       <div class="container">
         <div class="section-intro">
           <span class="section-kicker">Why Verify With Me</span>
-          <h2 id="capabilities-title">How we are <span class="cursive-accent">different</span></h2>
+          <h2 id="capabilities-title">Built for clarity, not black-box labels</h2>
         </div>
 
         <div class="bento-grid">
           <article class="card bento-card">
-            <span class="tile-icon cyan"><svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg></span>
+            <span class="tile-icon blue"><svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg></span>
             <h3>Checks today’s news, not old guesses</h3>
             <p>Older tools rely on outdated lists. We check fresh news stories happening right now.</p>
           </article>
           <article class="card bento-card">
-            <span class="tile-icon lavender"><svg class="icon" aria-hidden="true"><use href="#icon-layers"/></svg></span>
+            <span class="tile-icon teal"><svg class="icon" aria-hidden="true"><use href="#icon-layers"/></svg></span>
             <h3>Shows real proof, not just a label</h3>
             <p>Instead of only saying “Fake” or “Real,” we show you the actual news articles.</p>
           </article>
           <article class="card bento-card">
-            <span class="tile-icon mint"><svg class="icon" aria-hidden="true"><use href="#icon-history"/></svg></span>
+            <span class="tile-icon slate"><svg class="icon" aria-hidden="true"><use href="#icon-history"/></svg></span>
             <h3>Saves your checks for later</h3>
             <p>Keep a personal list of everything you checked so you can find and share it anytime.</p>
           </article>
@@ -158,8 +215,8 @@
       <div class="container">
         <div class="card cta-banner">
           <div>
-            <h2 id="cta-title">Stop guessing. Start <span class="cursive-accent">verifying.</span></h2>
-            <p>Create a free account in seconds, or jump straight into the workspace.</p>
+            <h2 id="cta-title">Stop guessing. Start <em>verifying.</em></h2>
+            <p>Create a free account to keep your history, or jump straight into the workspace as a guest.</p>
           </div>
           <div class="cta-actions">
             <a class="primary lg" href="/signup">Create free account</a>
