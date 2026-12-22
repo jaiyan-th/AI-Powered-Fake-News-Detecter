@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/css/tokens.css?v=3">
-  <link rel="stylesheet" href="/static/css/pages.css?v=7">
+  <link rel="stylesheet" href="/static/css/pages.css?v=8">
   <script src="/static/js/auth.js?v=2" defer></script>
   <script src="/static/js/reveal.js?v=1" defer></script>
   <script src="/static/js/landing.js?v=1" defer></script>
@@ -78,32 +78,18 @@
           </div>
         </div>
 
-        <!-- Layered Product Mockup (explicitly labeled Demo preview) -->
-        <aside class="hero-mockup reveal reveal-delay-2" aria-label="Demo preview of a verification report card">
+        <!-- Original Verification Globe Visual -->
+        <aside class="hero-mockup hero-mockup-globe reveal reveal-delay-2" aria-label="Global news verification globe illustration">
           <div class="mockup-back" aria-hidden="true"></div>
-          <div class="mockup-main">
-            <div class="mockup-top">
-              <span class="mockup-label">Verification Report</span>
-              <span class="demo-chip">Demo preview</span>
-            </div>
-            <div class="mockup-claim">
-              <small>Submitted claim (sample layout)</small>
-              <p>A headline or article link appears here alongside its evaluated verdict.</p>
-            </div>
-            <div class="mockup-sources">
-              <div class="mockup-row">
-                <strong>Source A · Newsroom</strong>
-                <span class="badge" data-kind="SUPPORT">Supports</span>
-              </div>
-              <div class="mockup-row">
-                <strong>Source B · Wire report</strong>
-                <span class="badge" data-kind="NEUTRAL">Context</span>
-              </div>
-              <div class="mockup-row">
-                <strong>Source C · Fact-check</strong>
-                <span class="badge" data-kind="CONTRADICT">Contradicts</span>
-              </div>
-            </div>
+          <div class="hero-globe-frame">
+            <img
+              src="/static/images/verification-globe.webp"
+              alt="Digital globe representing cross-referencing claims against global news reporting"
+              width="1200"
+              height="675"
+              decoding="async"
+              fetchpriority="high"
+            >
           </div>
           <div class="mockup-float" aria-hidden="true">
             <span class="dot"></span>

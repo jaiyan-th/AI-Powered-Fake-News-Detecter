@@ -228,6 +228,25 @@
   font-weight: 600;
 }
 
+.hero-globe-frame {
+  position: relative;
+  z-index: 2;
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  background: #040c18;
+  box-shadow: var(--shadow-md);
+  aspect-ratio: 16 / 11;
+}
+
+.hero-globe-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 70% center;
+}
+
 .mockup-float {
   position: absolute;
   right: -0.35rem;
